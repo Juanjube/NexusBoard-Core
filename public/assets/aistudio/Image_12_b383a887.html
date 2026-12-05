@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;family=Plus+Jakarta+Sans:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"secondary-container":"#2f3aa3","on-tertiary-fixed":"#002113","on-secondary-fixed-variant":"#2f3aa3","on-secondary":"#131e8c","primary":"#c0c1ff","on-surface":"#dae2fd","surface-container-highest":"#2d3449","tertiary-fixed":"#6ffbbe","error-container":"#93000a","on-tertiary":"#003824","on-tertiary-container":"#000703","inverse-surface":"#dae2fd","secondary-fixed-dim":"#bdc2ff","error":"#ffb4ab","inverse-on-surface":"#283044","background":"#0b1326","on-primary-fixed":"#07006c","surface-container":"#171f33","tertiary-container":"#00885d","tertiary":"#4edea3","surface-container-low":"#131b2e","primary-fixed":"#e1e0ff","tertiary-fixed-dim":"#4edea3","on-primary-fixed-variant":"#2f2ebe","inverse-primary":"#494bd6","surface-bright":"#31394d","on-background":"#dae2fd","outline":"#908fa0","on-error-container":"#ffdad6","on-secondary-container":"#a8afff","outline-variant":"#464554","surface-container-high":"#222a3d","primary-fixed-dim":"#c0c1ff","primary-container":"#8083ff","surface-variant":"#2d3449","surface-dim":"#0b1326","on-secondary-fixed":"#000767","secondary-fixed":"#e0e0ff","surface-container-lowest":"#060e20","surface-tint":"#c0c1ff","surface":"#0b1326","on-error":"#690005","secondary":"#bdc2ff","on-primary-container":"#0d0096","on-tertiary-fixed-variant":"#005236","on-primary":"#1000a9","on-surface-variant":"#c7c4d7"},borderRadius:{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},spacing:{"margin-mobile":"0.75rem","margin":"1.5rem","space-md":"0.75rem","space-lg":"1.25rem","gutter":"1rem","space-xl":"2rem","gutter-compact":"0.5rem","space-xs":"0.25rem","space-sm":"0.5rem"},fontFamily:{"body-md":["Inter"],"display-lg":["Plus Jakarta Sans"],"display-lg-mobile":["Plus Jakarta Sans"],"headline-md":["Plus Jakarta Sans"],"title-md":["Inter"],"code-sm":["Inter"],"label-md":["Inter"],"headline-lg-mobile":["Plus Jakarta Sans"],"label-sm":["Inter"],"body-lg":["Inter"],"headline-lg":["Plus Jakarta Sans"]},fontSize:{"body-md":["13px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"display-lg":["48px",{"lineHeight":"56px","letterSpacing":"-0.03em","fontWeight":"700"}],"display-lg-mobile":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"700"}],"headline-md":["22px",{"lineHeight":"28px","letterSpacing":"-0.015em","fontWeight":"600"}],"title-md":["16px",{"lineHeight":"24px","letterSpacing":"-0.01em","fontWeight":"600"}],"code-sm":["11px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"500"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.01em","fontWeight":"500"}],"headline-lg-mobile":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.03em","fontWeight":"600"}],"body-lg":["15px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"headline-lg":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface text-on-surface font-body-md text-body-md selection:bg-primary-container selection:text-on-primary-container min-h-screen"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.25)] z-50 flex flex-col justify-between"><div class="flex flex-col"><div class="h-16 px-space-md flex items-center justify-between bg-surface-container-low"><div class="flex items-center gap-space-xs"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shadow-[0_0_12px_rgba(192,193,255,0.45)]"><span class="material-symbols-outlined text-surface text-[18px]">hub</span></div><span class="font-headline-md text-title-md text-on-surface tracking-tight ml-space-xs">NexusBoard</span></div><span class="px-space-xs py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm tracking-wider uppercase font-semibold shadow-inner">v2.0 PRO</span></div><div class="px-space-md py-space-xs"><p class="px-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline mb-space-xs">Espacio de Trabajo</p><nav class="flex flex-col gap-space-xs" data-active-classes="bg-surface-container-highest text-on-surface font-title-md shadow-sm border-l-2 border-primary"><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="dashboard" href="#">Dashboard</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="pizarron" href="#">Pizarrón</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="kanban" href="#">Kanban</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="agenda" href="#">Agenda</a><a aria-current="page" class="px-space-md py-space-sm rounded-lg transition-colors bg-surface-container-highest text-on-surface font-title-md shadow-sm border-l-2 border-primary" data-path="mapas-mentales" href="#">Mapas Mentales</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="asistente-ia" href="#">Asistente IA</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="cowork-equipo" href="#">Cowork &amp; Equipo</a></nav></div></div><div class="p-space-md flex flex-col gap-space-xs bg-surface-container-lowest"><button class="w-full flex items-center justify-between p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors text-left" type="button"><div class="flex items-center gap-space-sm"><div class="w-6 h-6 rounded bg-primary-container text-on-primary-container flex items-center justify-center font-label-sm text-label-sm font-bold shadow-sm">C</div><div class="flex flex-col"><span class="font-label-md text-label-md text-on-surface">Core Product Lab</span><span class="font-label-sm text-label-sm text-outline">Equipo Principal</span></div></div><span class="material-symbols-outlined text-outline text-[18px]">unfold_more</span></button><nav class="flex flex-col" data-active-classes="bg-surface-container-highest text-on-surface font-title-md"><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="configuracion" href="#">Configuración</a></nav></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-low/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.18)] z-40 flex items-center justify-between px-space-lg"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><span class="font-title-md text-title-md text-on-surface tracking-tight">NexusBoard Core</span><span class="px-space-xs py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm font-semibold tracking-wide">v2.4-RC</span><span class="px-space-xs py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label-sm text-label-sm flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>En vivo</span></div></div><div class="flex-1 max-w-md mx-space-lg"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-3 text-primary text-[18px]">auto_awesome</span><input class="w-full bg-surface-container-lowest/80 text-on-surface placeholder:text-outline pl-9 pr-16 py-1.5 rounded-lg text-label-md font-label-md outline-none focus:ring-1 focus:ring-primary shadow-inner transition-all" placeholder="Buscar o preguntar a Nexus AI..." type="text"/><kbd class="absolute right-2 px-1.5 py-0.5 rounded bg-surface-container-high text-outline text-code-sm font-code-sm">⌘K</kbd></div></div><div class="flex items-center gap-space-md"><div class="hidden xl:flex items-center gap-space-xs"><span class="text-outline font-label-sm text-label-sm mr-1">Cowork en Vivo:</span><div class="flex -space-x-2"><div class="relative" title="Juan"><div class="w-7 h-7 rounded-full bg-[#3B82F6] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">J</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div><div class="relative" title="María"><div class="w-7 h-7 rounded-full bg-[#EC4899] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">M</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div><div class="relative" title="Carlos"><div class="w-7 h-7 rounded-full bg-[#8B5CF6] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">C</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div><div class="relative" title="Sarah"><div class="w-7 h-7 rounded-full bg-[#10B981] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">S</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div></div></div><button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary transition-all font-label-md text-label-md font-semibold shadow-[0_0_12px_rgba(128,131,255,0.35)]" type="button"><span class="material-symbols-outlined text-[16px]">share</span>Compartir</button><button class="relative p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" title="Notificaciones" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></button><div class="flex items-center"><img alt="Perfil de Usuario" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD6wziO5qELSfTqQiU2W2hSCazNFp_zLZvKiNim7cYcZERuveuD5oeQ8tdzlemRoTChrhTnJZ-4MycE9HED8APHEb97fbgKxBYvGj0MUoLA8KUfzlXr2BVDwjWhS5kA-YKxkm3bf7yWVF39KaZa8yD7D7kzLoKoMCxx61JR6wMZOvW8Dbtzu9Roz4IY48VXYgpxla_TaLuleFElC3Q93f9VLobxSOSM8T5vO37VPa9pp-8G707WEBD0aA"/></div></div></header><main class="w-full pt-16 min-h-screen bg-surface-container-lowest text-on-surface"><div class="flex flex-col w-full relative select-none overflow-hidden" style="min-height: calc(100vh - 4rem);">
+<!-- Lienzo Espacial Infinito & Cuadrícula Reticular -->
+<div class="relative w-full h-[960px] bg-surface-container-lowest overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing" id="mindmap-viewport">
+<!-- Patrón de Fondo Reticular Micron -->
+<div class="absolute inset-0 pointer-events-none opacity-25" style="background-image: radial-gradient(rgba(192, 193, 255, 0.22) 1px, transparent 1px); background-size: 28px 28px;"></div>
+<!-- Halos Ambientales Difuminados de Profundidad -->
+<div class="absolute w-[680px] h-[680px] rounded-full bg-secondary-container/20 blur-[130px] pointer-events-none -top-20 -left-20"></div>
+<div class="absolute w-[620px] h-[620px] rounded-full bg-tertiary-container/15 blur-[140px] pointer-events-none -bottom-24 -right-16"></div>
+<div class="absolute w-[500px] h-[500px] rounded-full bg-primary-container/20 blur-[110px] pointer-events-none top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+<!-- Barra de Herramientas Flotante Superior (Edición Rápida & Modo de Generación) -->
+<div class="absolute top-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-space-xs px-space-md py-space-xs rounded-xl bg-surface-container/90 backdrop-blur-xl shadow-2xl shadow-surface-container-lowest">
+<div class="flex items-center gap-1 pr-space-xs">
+<button class="p-1.5 rounded-lg text-primary hover:bg-surface-container-high transition-all" title="Diseño Radial Automático" type="button">
+<span class="material-symbols-outlined text-[18px]">hub</span>
+</button>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all" title="Diseño en Árbol Jerárquico" type="button">
+<span class="material-symbols-outlined text-[18px]">account_tree</span>
+</button>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all" title="Organización Orgánica" type="button">
+<span class="material-symbols-outlined text-[18px]">bubble_chart</span>
+</button>
+</div>
+<div class="w-px h-5 bg-surface-container-highest"></div>
+<!-- Selector de Estilos y Color -->
+<div class="flex items-center gap-1 px-space-xs">
+<button class="w-5 h-5 rounded-full bg-primary shadow-sm hover:scale-110 transition-transform" title="Paleta Índigo" type="button"></button>
+<button class="w-5 h-5 rounded-full bg-tertiary shadow-sm hover:scale-110 transition-transform" title="Paleta Esmeralda" type="button"></button>
+<button class="w-5 h-5 rounded-full bg-secondary-fixed-dim shadow-sm hover:scale-110 transition-transform" title="Paleta Cian" type="button"></button>
+<button class="w-5 h-5 rounded-full bg-tertiary-fixed shadow-sm hover:scale-110 transition-transform" title="Paleta Menta" type="button"></button>
+</div>
+<div class="w-px h-5 bg-surface-container-highest"></div>
+<!-- Grosor de Conector & Forma -->
+<div class="flex items-center gap-space-xs px-space-xs">
+<button class="flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm hover:bg-surface-container-highest transition-colors" type="button">
+<span class="material-symbols-outlined text-[15px]">gesture</span>
+<span>Curva Bézier</span>
+<span class="material-symbols-outlined text-[14px] text-outline">expand_more</span>
+</button>
+<button class="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all" title="Grosor 2px" type="button">
+<span class="material-symbols-outlined text-[18px]">line_weight</span>
+</button>
+</div>
+<div class="w-px h-5 bg-surface-container-highest"></div>
+<!-- Nivel de Zoom Rápido y Estado -->
+<div class="flex items-center gap-space-xs pl-space-xs">
+<span class="font-code-sm text-code-sm text-outline px-1.5 py-0.5 rounded bg-surface-container-lowest">100%</span>
+<button class="flex items-center gap-1 px-space-sm py-1 rounded-lg bg-primary text-on-primary font-label-md text-label-md shadow-md hover:bg-primary-container hover:text-on-primary-container transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">add_circle</span>
+<span>Nodo</span>
+</button>
+</div>
+</div>
+<!-- Lienzo SVG con Curvas de Conexión Fluorescentes -->
+<svg class="absolute inset-0 w-full h-full pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- Gradientes Lineales Dinámicos para Conectores -->
+<lineargradient id="grad-rama-ai" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#8083ff" stop-opacity="0.9"></stop>
+<stop offset="100%" stop-color="#4edea3" stop-opacity="0.95"></stop>
+</lineargradient>
+<lineargradient id="grad-rama-db" x1="100%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#8083ff" stop-opacity="0.9"></stop>
+<stop offset="100%" stop-color="#bdc2ff" stop-opacity="0.95"></stop>
+</lineargradient>
+<lineargradient id="grad-rama-front" x1="100%" x2="0%" y1="100%" y2="0%">
+<stop offset="0%" stop-color="#8083ff" stop-opacity="0.9"></stop>
+<stop offset="100%" stop-color="#c0c1ff" stop-opacity="0.95"></stop>
+</lineargradient>
+<lineargradient id="grad-rama-mesh" x1="0%" x2="100%" y1="100%" y2="0%">
+<stop offset="0%" stop-color="#8083ff" stop-opacity="0.9"></stop>
+<stop offset="100%" stop-color="#6ffbbe" stop-opacity="0.95"></stop>
+</lineargradient>
+<!-- Filtro Resplandor Láser -->
+<filter height="140%" id="laser-glow" width="140%" x="-20%" y="-20%">
+<fegaussianblur result="glow" stddeviation="3.5"></fegaussianblur>
+<femerge>
+<femergenode in="glow"></femergenode>
+<femergenode in="SourceGraphic"></femergenode>
+</femerge>
+</filter>
+</defs>
+<!-- Conexiones Troncales desde Nodo Raíz (Centro: 50% 50% aprox 500, 480) -->
+<!-- Rama 1: Database & Storage (Superior Izquierda) -->
+<path d="M 570 480 C 430 480, 410 270, 260 270" fill="none" filter="url(#laser-glow)" stroke="url(#grad-rama-db)" stroke-width="2.5"></path>
+<path d="M 260 270 C 200 270, 160 170, 70 170" fill="none" stroke="#2f3aa3" stroke-dasharray="4 3" stroke-width="1.5"></path>
+<path d="M 260 270 C 190 270, 160 260, 60 260" fill="none" stroke="#2f3aa3" stroke-width="1.5"></path>
+<path d="M 260 270 C 190 270, 160 350, 70 350" fill="none" stroke="#2f3aa3" stroke-width="1.5"></path>
+<!-- Rama 2: Frontend Ecosystem (Inferior Izquierda) -->
+<path d="M 570 480 C 440 480, 410 680, 260 680" fill="none" filter="url(#laser-glow)" stroke="url(#grad-rama-front)" stroke-width="2.5"></path>
+<path d="M 260 680 C 190 680, 160 590, 70 590" fill="none" stroke="#464554" stroke-width="1.5"></path>
+<path d="M 260 680 C 190 680, 160 680, 60 680" fill="none" stroke="#464554" stroke-width="1.5"></path>
+<path d="M 260 680 C 190 680, 160 770, 60 770" fill="none" stroke="#464554" stroke-width="1.5"></path>
+<!-- Rama 3: AI Core Engine (Superior Derecha - Activa) -->
+<path d="M 770 480 C 890 480, 930 270, 1070 270" fill="none" filter="url(#laser-glow)" stroke="url(#grad-rama-ai)" stroke-width="3"></path>
+<path d="M 1070 270 C 1170 270, 1200 170, 1290 170" fill="none" stroke="#4edea3" stroke-dasharray="6 3" stroke-width="1.8"></path>
+<path d="M 1070 270 C 1170 270, 1200 270, 1290 270" fill="none" stroke="#4edea3" stroke-width="1.8"></path>
+<path d="M 1070 270 C 1170 270, 1200 370, 1290 370" fill="none" stroke="#4edea3" stroke-width="1.8"></path>
+<!-- Rama 4: Realtime Mesh (Inferior Derecha) -->
+<path d="M 770 480 C 890 480, 930 680, 1070 680" fill="none" filter="url(#laser-glow)" stroke="url(#grad-rama-mesh)" stroke-width="2.5"></path>
+<path d="M 1070 680 C 1170 680, 1200 590, 1290 590" fill="none" stroke="#6ffbbe" stroke-width="1.5"></path>
+<path d="M 1070 680 C 1170 680, 1200 680, 1290 680" fill="none" stroke="#6ffbbe" stroke-width="1.5"></path>
+<path d="M 1070 680 C 1170 680, 1200 770, 1290 770" fill="none" stroke="#6ffbbe" stroke-width="1.5"></path>
+</svg>
+<!-- NODO CENTRAL RAÍZ (Arquitectura NexusBoard) -->
+<div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center">
+<div class="relative group cursor-pointer p-space-md rounded-2xl bg-surface-container-high/95 backdrop-blur-2xl shadow-2xl shadow-primary/30 flex items-center gap-space-md transition-all transform hover:scale-105">
+<!-- Halo Perimetral Luminous -->
+<div class="absolute -inset-1 rounded-2xl bg-gradient-to-r from-primary to-primary-container opacity-70 blur-md pointer-events-none group-hover:opacity-100 transition-opacity"></div>
+<div class="relative w-12 h-12 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center shadow-lg">
+<span class="material-symbols-outlined text-[28px]">token</span>
+</div>
+<div class="relative flex flex-col">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">Arquitectura NexusBoard</span>
+<span class="px-space-xs py-0.5 rounded-full bg-primary/20 text-primary font-code-sm text-code-sm uppercase tracking-wider font-semibold">ROOT</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline">Root System Core v2.4 • 4 Ramas Maestras Activas</span>
+</div>
+<div class="relative pl-space-xs">
+<span class="w-3 h-3 rounded-full bg-tertiary block animate-ping"></span>
+</div>
+</div>
+</div>
+<!-- RAMA 1: Database & Storage (Izquierda Superior) -->
+<div class="absolute left-[130px] top-[225px] z-10 flex flex-col items-end">
+<!-- Nodo Troncal Rama 1 -->
+<div class="px-space-md py-space-sm rounded-xl bg-surface-container-high/90 backdrop-blur-md shadow-xl flex items-center gap-space-xs hover:bg-surface-container-highest transition-colors cursor-pointer">
+<div class="w-7 h-7 rounded-lg bg-secondary-container text-on-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[17px]">database</span>
+</div>
+<span class="font-title-md text-title-md text-secondary-fixed-dim">Database &amp; Storage</span>
+</div>
+</div>
+<!-- Sub-nodos Rama 1 -->
+<div class="absolute left-[-220px] top-[145px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-md text-label-md">PostgreSQL Vector DB (pgvector)</span>
+</div>
+</div>
+<div class="absolute left-[-160px] top-[235px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-md text-label-md">Redis Cluster Cache</span>
+</div>
+</div>
+<div class="absolute left-[-170px] top-[325px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-md text-label-md">S3 Blob Storage</span>
+</div>
+</div>
+<!-- RAMA 2: Frontend Ecosystem (Izquierda Inferior) -->
+<div class="absolute left-[130px] top-[640px] z-10 flex flex-col items-end">
+<!-- Nodo Troncal Rama 2 -->
+<div class="px-space-md py-space-sm rounded-xl bg-surface-container-high/90 backdrop-blur-md shadow-xl flex items-center gap-space-xs hover:bg-surface-container-highest transition-colors cursor-pointer">
+<div class="w-7 h-7 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[17px]">layers</span>
+</div>
+<span class="font-title-md text-title-md text-primary">Frontend Ecosystem</span>
+</div>
+</div>
+<!-- Sub-nodos Rama 2 -->
+<div class="absolute left-[-190px] top-[565px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="font-label-md text-label-md">Tailwind Design Tokens</span>
+</div>
+</div>
+<div class="absolute left-[-210px] top-[655px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="font-label-md text-label-md">WebGL / Canvas Renderer</span>
+</div>
+</div>
+<div class="absolute left-[-220px] top-[745px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="font-label-md text-label-md">Micro-frontends Workspace</span>
+</div>
+</div>
+<!-- RAMA 3: AI Core Engine (Derecha Superior - Nodo Seleccionado & Menú IA) -->
+<div class="absolute right-[220px] top-[225px] z-20 flex flex-col">
+<!-- Nodo Troncal Rama 3 con Halo de Selección Activa -->
+<div class="relative group cursor-pointer px-space-md py-space-sm rounded-xl bg-surface-container-high/95 backdrop-blur-md shadow-2xl flex items-center gap-space-xs transition-transform transform hover:scale-102">
+<div class="absolute -inset-0.5 rounded-xl bg-tertiary/70 opacity-90 blur-sm pointer-events-none"></div>
+<div class="relative w-7 h-7 rounded-lg bg-tertiary-container text-on-tertiary-container flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-[18px]">psychology</span>
+</div>
+<div class="relative flex flex-col">
+<span class="font-title-md text-title-md text-tertiary font-bold">AI Core Engine</span>
+<span class="font-label-sm text-label-sm text-outline">Seleccionado • Modelo Activo</span>
+</div>
+<span class="relative material-symbols-outlined text-tertiary text-[18px] ml-space-xs">auto_awesome</span>
+</div>
+<!-- Menú Flotante Contextual Asistido por IA Anclado al Nodo -->
+<div class="absolute -top-32 left-1/2 -translate-x-1/2 w-64 p-space-xs rounded-xl bg-surface-container-highest/95 backdrop-blur-2xl shadow-2xl shadow-surface-container-lowest z-30 flex flex-col gap-1 animate-fade-in">
+<div class="px-space-xs py-1 flex items-center justify-between">
+<div class="flex items-center gap-1 text-tertiary font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">smart_toy</span>
+<span>Nexus AI Copilot</span>
+</div>
+<span class="font-code-sm text-code-sm text-outline">⌘J</span>
+</div>
+<button class="w-full flex items-center gap-space-xs px-space-sm py-1.5 rounded-lg bg-primary text-on-primary font-label-md text-label-md font-semibold shadow-md hover:bg-primary-container hover:text-on-primary-container transition-all" type="button">
+<span class="material-symbols-outlined text-[16px]">magic_button</span>
+<span>Generar Sub-ideas con IA</span>
+</button>
+<div class="grid grid-cols-2 gap-1">
+<button class="flex items-center justify-center gap-1 px-space-xs py-1.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high text-label-sm font-label-sm transition-colors" type="button">
+<span class="material-symbols-outlined text-[15px] text-tertiary">zoom_in_map</span>
+<span>Expandir</span>
+</button>
+<button class="flex items-center justify-center gap-1 px-space-xs py-1.5 rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high text-label-sm font-label-sm transition-colors" type="button">
+<span class="material-symbols-outlined text-[15px] text-primary">scatter_plot</span>
+<span>Auto-organizar</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Sub-nodos Rama 3 -->
+<div class="absolute right-[-140px] top-[145px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-label-md text-label-md">Nexus Copilot LLM v4.5</span>
+<span class="material-symbols-outlined text-[14px] text-tertiary">neurology</span>
+</div>
+</div>
+<div class="absolute right-[-190px] top-[245px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-label-md text-label-md">Generador de Tareas Automático</span>
+</div>
+</div>
+<div class="absolute right-[-150px] top-[345px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-label-md text-label-md">Vector Search Retrieval</span>
+</div>
+</div>
+<!-- RAMA 4: Realtime Mesh (Derecha Inferior) -->
+<div class="absolute right-[220px] top-[640px] z-10 flex flex-col">
+<!-- Nodo Troncal Rama 4 -->
+<div class="px-space-md py-space-sm rounded-xl bg-surface-container-high/90 backdrop-blur-md shadow-xl flex items-center gap-space-xs hover:bg-surface-container-highest transition-colors cursor-pointer">
+<div class="w-7 h-7 rounded-lg bg-tertiary text-on-tertiary flex items-center justify-center">
+<span class="material-symbols-outlined text-[17px]">sync_alt</span>
+</div>
+<span class="font-title-md text-title-md text-tertiary-fixed">Realtime Mesh</span>
+</div>
+</div>
+<!-- Sub-nodos Rama 4 -->
+<div class="absolute right-[-160px] top-[565px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
+<span class="font-label-md text-label-md">CRDT Sync Engine (Yjs)</span>
+</div>
+</div>
+<div class="absolute right-[-170px] top-[655px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
+<span class="font-label-md text-label-md">WebSockets Multiplexing</span>
+</div>
+</div>
+<div class="absolute right-[-190px] top-[745px] z-10">
+<div class="px-space-md py-1.5 rounded-lg bg-surface-container-low/95 text-on-surface shadow-md flex items-center gap-space-xs hover:bg-surface-container transition-all">
+<span class="w-2 h-2 rounded-full bg-tertiary-fixed"></span>
+<span class="font-label-md text-label-md">Cursor Interpolation 60 FPS</span>
+</div>
+</div>
+<!-- Puntero Multijugador en Tiempo Real en Lienzo -->
+<div class="absolute left-[380px] top-[340px] z-30 pointer-events-none flex flex-col items-start transition-all duration-300">
+<div class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[20px] text-tertiary transform -rotate-45" style="filter: drop-shadow(0 2px 6px rgba(78, 222, 163, 0.45));">navigation</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-highest/95 backdrop-blur-md text-tertiary font-label-sm text-label-sm shadow-md font-semibold">Sarah (Diseñadora)</span>
+</div>
+</div>
+<!-- Controles de Navegación & Radar Mini-Mapa (Esquina Inferior Izquierda) -->
+<div class="absolute bottom-6 left-6 z-30 flex flex-col gap-space-xs">
+<!-- Mini-mapa Radar de Navegación -->
+<div class="w-48 h-32 rounded-xl bg-surface-container/90 backdrop-blur-xl p-space-xs shadow-2xl flex flex-col justify-between">
+<div class="flex items-center justify-between px-1">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider font-semibold">Radar Espacial</span>
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+</div>
+<!-- Vista Esquemática Miniatura -->
+<div class="relative w-full h-20 rounded-lg bg-surface-container-lowest/80 overflow-hidden flex items-center justify-center">
+<!-- Nodo Central Mini -->
+<div class="w-3 h-3 rounded-full bg-primary/80"></div>
+<!-- Conectores Mini -->
+<div class="absolute w-2 h-2 rounded-full bg-secondary top-3 left-4"></div>
+<div class="absolute w-2 h-2 rounded-full bg-primary-container bottom-3 left-4"></div>
+<div class="absolute w-2.5 h-2.5 rounded-full bg-tertiary top-3 right-4 ring-1 ring-tertiary"></div>
+<div class="absolute w-2 h-2 rounded-full bg-tertiary-fixed bottom-3 right-4"></div>
+<!-- Viewport Box Rojo/Blanco del Radar -->
+<div class="absolute w-24 h-14 rounded border-2 border-primary/60 bg-primary/10"></div>
+</div>
+<div class="flex items-center justify-between px-1 text-outline font-code-sm text-code-sm">
+<span>X: 1,420</span>
+<span>Y: -890</span>
+</div>
+</div>
+<!-- Barra de Zoom y Reencuadre -->
+<div class="flex items-center gap-1 p-1 rounded-xl bg-surface-container/90 backdrop-blur-xl shadow-xl w-fit">
+<button class="p-1.5 rounded-lg text-on-surface hover:bg-surface-container-high transition-colors" title="Acercar (Zoom In)" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+<button class="p-1.5 rounded-lg text-on-surface hover:bg-surface-container-high transition-colors" title="Alejar (Zoom Out)" type="button">
+<span class="material-symbols-outlined text-[18px]">remove</span>
+</button>
+<div class="w-px h-4 bg-surface-container-highest"></div>
+<button class="p-1.5 rounded-lg text-on-surface hover:bg-surface-container-high transition-colors" title="Ajustar Lienzo a Pantalla (Reset View)" type="button">
+<span class="material-symbols-outlined text-[18px]">filter_center_focus</span>
+</button>
+</div>
+</div>
+<!-- Inspector Flotante Lateral Derecho (Detalles del Nodo Activo) -->
+<div class="absolute top-20 right-6 w-80 rounded-2xl bg-surface-container-low/95 backdrop-blur-2xl p-space-md shadow-2xl z-30 flex flex-col gap-space-md">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<div class="w-2.5 h-2.5 rounded-full bg-tertiary animate-pulse"></div>
+<span class="font-title-md text-title-md text-on-surface font-semibold">Nodo: AI Core</span>
+</div>
+<button class="p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<div class="flex flex-col gap-space-xs">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Descripción Semántica</label>
+<p class="font-body-md text-body-md text-on-surface-variant bg-surface-container/60 p-space-xs rounded-lg">
+          Módulo de orquestación de prompts multimodales y generación procedural de tareas colaborativas.
+        </p>
+</div>
+<!-- Métricas de Densidad y Sub-nodos -->
+<div class="grid grid-cols-2 gap-space-xs">
+<div class="p-space-xs rounded-lg bg-surface-container flex flex-col">
+<span class="font-label-sm text-label-sm text-outline">Sub-nodos</span>
+<span class="font-title-md text-title-md text-on-surface font-bold">3 Ramificaciones</span>
+</div>
+<div class="p-space-xs rounded-lg bg-surface-container flex flex-col">
+<span class="font-label-sm text-label-sm text-outline">Latencia LLM</span>
+<span class="font-title-md text-title-md text-tertiary font-bold">140 ms</span>
+</div>
+</div>
+<!-- Acciones de Asistencia de IA -->
+<div class="flex flex-col gap-space-xs pt-space-xs">
+<label class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Sugerencias IA Predictivas</label>
+<button class="w-full text-left p-space-xs rounded-lg bg-surface-container-high hover:bg-surface-container-highest transition-colors flex items-center justify-between group" type="button">
+<span class="font-label-md text-label-md text-on-surface truncate">Añadir nodo: 'RAG Pipeline Fallback'</span>
+<span class="material-symbols-outlined text-tertiary text-[16px] group-hover:translate-x-0.5 transition-transform">add</span>
+</button>
+<button class="w-full text-left p-space-xs rounded-lg bg-surface-container-high hover:bg-surface-container-highest transition-colors flex items-center justify-between group" type="button">
+<span class="font-label-md text-label-md text-on-surface truncate">Añadir nodo: 'Semantic Cache Layer'</span>
+<span class="material-symbols-outlined text-tertiary text-[16px] group-hover:translate-x-0.5 transition-transform">add</span>
+</button>
+</div>
+<button class="w-full py-2 rounded-lg bg-surface-container-high text-primary hover:bg-surface-container-highest font-label-md text-label-md font-semibold transition-colors flex items-center justify-center gap-1" type="button">
+<span class="material-symbols-outlined text-[18px]">auto_stories</span>
+<span>Generar Documentación Markdown</span>
+</button>
+</div>
+</div>
+</div></main></div></body></html>

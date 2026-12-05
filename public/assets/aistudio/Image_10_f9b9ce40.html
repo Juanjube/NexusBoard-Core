@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;family=Plus+Jakarta+Sans:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"secondary-container":"#2f3aa3","on-tertiary-fixed":"#002113","on-secondary-fixed-variant":"#2f3aa3","on-secondary":"#131e8c","primary":"#c0c1ff","on-surface":"#dae2fd","surface-container-highest":"#2d3449","tertiary-fixed":"#6ffbbe","error-container":"#93000a","on-tertiary":"#003824","on-tertiary-container":"#000703","inverse-surface":"#dae2fd","secondary-fixed-dim":"#bdc2ff","error":"#ffb4ab","inverse-on-surface":"#283044","background":"#0b1326","on-primary-fixed":"#07006c","surface-container":"#171f33","tertiary-container":"#00885d","tertiary":"#4edea3","surface-container-low":"#131b2e","primary-fixed":"#e1e0ff","tertiary-fixed-dim":"#4edea3","on-primary-fixed-variant":"#2f2ebe","inverse-primary":"#494bd6","surface-bright":"#31394d","on-background":"#dae2fd","outline":"#908fa0","on-error-container":"#ffdad6","on-secondary-container":"#a8afff","outline-variant":"#464554","surface-container-high":"#222a3d","primary-fixed-dim":"#c0c1ff","primary-container":"#8083ff","surface-variant":"#2d3449","surface-dim":"#0b1326","on-secondary-fixed":"#000767","secondary-fixed":"#e0e0ff","surface-container-lowest":"#060e20","surface-tint":"#c0c1ff","surface":"#0b1326","on-error":"#690005","secondary":"#bdc2ff","on-primary-container":"#0d0096","on-tertiary-fixed-variant":"#005236","on-primary":"#1000a9","on-surface-variant":"#c7c4d7"},borderRadius:{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},spacing:{"margin-mobile":"0.75rem","margin":"1.5rem","space-md":"0.75rem","space-lg":"1.25rem","gutter":"1rem","space-xl":"2rem","gutter-compact":"0.5rem","space-xs":"0.25rem","space-sm":"0.5rem"},fontFamily:{"body-md":["Inter"],"display-lg":["Plus Jakarta Sans"],"display-lg-mobile":["Plus Jakarta Sans"],"headline-md":["Plus Jakarta Sans"],"title-md":["Inter"],"code-sm":["Inter"],"label-md":["Inter"],"headline-lg-mobile":["Plus Jakarta Sans"],"label-sm":["Inter"],"body-lg":["Inter"],"headline-lg":["Plus Jakarta Sans"]},fontSize:{"body-md":["13px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"display-lg":["48px",{"lineHeight":"56px","letterSpacing":"-0.03em","fontWeight":"700"}],"display-lg-mobile":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"700"}],"headline-md":["22px",{"lineHeight":"28px","letterSpacing":"-0.015em","fontWeight":"600"}],"title-md":["16px",{"lineHeight":"24px","letterSpacing":"-0.01em","fontWeight":"600"}],"code-sm":["11px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"500"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.01em","fontWeight":"500"}],"headline-lg-mobile":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.03em","fontWeight":"600"}],"body-lg":["15px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"headline-lg":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface text-on-surface font-body-md text-body-md selection:bg-primary-container selection:text-on-primary-container min-h-screen"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.25)] z-50 flex flex-col justify-between"><div class="flex flex-col"><div class="h-16 px-space-md flex items-center justify-between bg-surface-container-low"><div class="flex items-center gap-space-xs"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shadow-[0_0_12px_rgba(192,193,255,0.45)]"><span class="material-symbols-outlined text-surface text-[18px]">hub</span></div><span class="font-headline-md text-title-md text-on-surface tracking-tight ml-space-xs">NexusBoard</span></div><span class="px-space-xs py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm tracking-wider uppercase font-semibold shadow-inner">v2.0 PRO</span></div><div class="px-space-md py-space-xs"><p class="px-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline mb-space-xs">Espacio de Trabajo</p><nav class="flex flex-col gap-space-xs" data-active-classes="bg-surface-container-highest text-on-surface font-title-md shadow-sm border-l-2 border-primary"><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="dashboard" href="#">Dashboard</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="pizarron" href="#">Pizarrón</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="kanban" href="#">Kanban</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="agenda" href="#">Agenda</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="mapas-mentales" href="#">Mapas Mentales</a><a aria-current="page" class="px-space-md py-space-sm rounded-lg transition-colors bg-surface-container-highest text-on-surface font-title-md shadow-sm border-l-2 border-primary" data-path="asistente-ia" href="#">Asistente IA</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="cowork-equipo" href="#">Cowork &amp; Equipo</a></nav></div></div><div class="p-space-md flex flex-col gap-space-xs bg-surface-container-lowest"><button class="w-full flex items-center justify-between p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors text-left" type="button"><div class="flex items-center gap-space-sm"><div class="w-6 h-6 rounded bg-primary-container text-on-primary-container flex items-center justify-center font-label-sm text-label-sm font-bold shadow-sm">C</div><div class="flex flex-col"><span class="font-label-md text-label-md text-on-surface">Core Product Lab</span><span class="font-label-sm text-label-sm text-outline">Equipo Principal</span></div></div><span class="material-symbols-outlined text-outline text-[18px]">unfold_more</span></button><nav class="flex flex-col" data-active-classes="bg-surface-container-highest text-on-surface font-title-md"><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="configuracion" href="#">Configuración</a></nav></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-low/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.18)] z-40 flex items-center justify-between px-space-lg"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><span class="font-title-md text-title-md text-on-surface tracking-tight">NexusBoard Core</span><span class="px-space-xs py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm font-semibold tracking-wide">v2.4-RC</span><span class="px-space-xs py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label-sm text-label-sm flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>En vivo</span></div></div><div class="flex-1 max-w-md mx-space-lg"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-3 text-primary text-[18px]">auto_awesome</span><input class="w-full bg-surface-container-lowest/80 text-on-surface placeholder:text-outline pl-9 pr-16 py-1.5 rounded-lg text-label-md font-label-md outline-none focus:ring-1 focus:ring-primary shadow-inner transition-all" placeholder="Buscar o preguntar a Nexus AI..." type="text"/><kbd class="absolute right-2 px-1.5 py-0.5 rounded bg-surface-container-high text-outline text-code-sm font-code-sm">⌘K</kbd></div></div><div class="flex items-center gap-space-md"><div class="hidden xl:flex items-center gap-space-xs"><span class="text-outline font-label-sm text-label-sm mr-1">Cowork en Vivo:</span><div class="flex -space-x-2"><div class="relative" title="Juan"><div class="w-7 h-7 rounded-full bg-[#3B82F6] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">J</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div><div class="relative" title="María"><div class="w-7 h-7 rounded-full bg-[#EC4899] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">M</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div><div class="relative" title="Carlos"><div class="w-7 h-7 rounded-full bg-[#8B5CF6] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">C</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div><div class="relative" title="Sarah"><div class="w-7 h-7 rounded-full bg-[#10B981] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">S</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div></div></div><button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary transition-all font-label-md text-label-md font-semibold shadow-[0_0_12px_rgba(128,131,255,0.35)]" type="button"><span class="material-symbols-outlined text-[16px]">share</span>Compartir</button><button class="relative p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" title="Notificaciones" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></button><div class="flex items-center"><img alt="Perfil de Usuario" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD6wziO5qELSfTqQiU2W2hSCazNFp_zLZvKiNim7cYcZERuveuD5oeQ8tdzlemRoTChrhTnJZ-4MycE9HED8APHEb97fbgKxBYvGj0MUoLA8KUfzlXr2BVDwjWhS5kA-YKxkm3bf7yWVF39KaZa8yD7D7kzLoKoMCxx61JR6wMZOvW8Dbtzu9Roz4IY48VXYgpxla_TaLuleFElC3Q93f9VLobxSOSM8T5vO37VPa9pp-8G707WEBD0aA"/></div></div></header><main class="w-full pt-16 min-h-screen bg-surface-container-lowest text-on-surface"><div class="flex flex-col w-full">
+<div class="relative w-full p-space-lg flex flex-col gap-space-lg">
+<!-- Ambient Glow Backdrops -->
+<div class="absolute -top-24 right-1/4 w-96 h-96 bg-primary-container/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="absolute top-1/2 left-10 w-80 h-80 bg-tertiary-container/10 rounded-full blur-3xl pointer-events-none"></div>
+<!-- Top Workspace Status Header -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md bg-surface-container-low/80 backdrop-blur-md p-space-md rounded-xl shadow-md">
+<div class="flex items-center gap-space-md">
+<div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary-container to-secondary-container flex items-center justify-center text-on-primary shadow-lg shadow-primary-container/20">
+<span class="material-symbols-outlined text-[22px]">smart_toy</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<h1 class="font-headline-md text-title-md text-on-surface tracking-tight">Nexus AI Copilot</h1>
+<span class="px-space-xs py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label-sm text-label-sm flex items-center gap-1 font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-ping"></span>
+              Deep Focus Engine v4.5 Activo
+            </span>
+</div>
+<p class="font-body-md text-code-sm text-outline">Orquestador de agentes autónomos, síntesis contextual y generación de artefactos espaciales</p>
+</div>
+</div>
+<!-- Model Switcher & Control Pills -->
+<div class="flex items-center gap-space-xs">
+<div class="flex items-center bg-surface-container-highest p-1 rounded-lg">
+<button class="px-space-sm py-1 rounded bg-surface-container text-primary font-label-md text-label-md font-semibold shadow-sm flex items-center gap-1 transition-all">
+<span class="material-symbols-outlined text-[15px]">neurology</span>
+            Claude 3.5 Sonnet
+          </button>
+<button class="px-space-sm py-1 rounded text-outline hover:text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">bolt</span>
+            GPT-4o Omniflow
+          </button>
+<button class="px-space-sm py-1 rounded text-outline hover:text-on-surface font-label-md text-label-md transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px]">arrow_upload_ready</span>
+            Nexus Core Local
+          </button>
+</div>
+<button class="w-8 h-8 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant flex items-center justify-center transition-colors" title="Ajustes de Inferencia">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+</button>
+</div>
+</div>
+<!-- 2-Column Split Workspace -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- Left Column: Main Interactive Conversation Stream (8 cols) -->
+<div class="lg:col-span-8 flex flex-col gap-space-lg">
+<!-- Conversation Thread Card -->
+<div class="flex flex-col gap-space-lg bg-surface-container/60 backdrop-blur-xl p-space-lg rounded-xl shadow-xl min-h-[520px]">
+<!-- Context Overline Indicator -->
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-outline text-[16px]">history</span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-outline">Hilo de Trabajo: Fase 2 - Arquitectura NexusBoard Core</span>
+</div>
+<span class="font-code-sm text-code-sm text-outline">Contexto: 14.8k tokens cargados (92% disponible)</span>
+</div>
+<!-- Message 1: User Prompt -->
+<div class="flex items-start justify-end gap-space-sm">
+<div class="flex flex-col items-end max-w-xl">
+<div class="flex items-center gap-space-xs mb-1">
+<span class="font-label-sm text-label-sm text-outline">Tú</span>
+<span class="font-code-sm text-code-sm text-outline/70">10:42 AM</span>
+</div>
+<div class="p-space-md rounded-2xl rounded-tr-none bg-surface-container-highest text-on-surface font-body-md text-body-md shadow-md">
+                Crea un tablero Kanban con 4 columnas y 5 tareas para la fase de arquitectura del sistema.
+              </div>
+</div>
+<div class="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary font-label-md text-label-md font-bold mt-1 shadow-sm">
+              TÚ
+            </div>
+</div>
+<!-- Message 2: Nexus AI Assistant Reasoning & Interactive Preview Card -->
+<div class="flex items-start gap-space-sm">
+<div class="w-8 h-8 rounded-full bg-gradient-to-tr from-primary-container to-tertiary-container flex items-center justify-center text-on-primary-container shadow-md shadow-primary-container/30 mt-1">
+<span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+</div>
+<div class="flex flex-col gap-space-md max-w-full flex-1">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-md text-label-md font-semibold text-primary">Nexus AI</span>
+<span class="px-space-xs py-0.2 rounded bg-surface-container-high text-tertiary font-code-sm text-code-sm">Generación Completada • 0.84s</span>
+<span class="font-code-sm text-code-sm text-outline/70">10:42 AM</span>
+</div>
+<!-- AI Natural Language Response -->
+<div class="p-space-md rounded-2xl rounded-tl-none bg-surface-container-low text-on-surface font-body-md text-body-md shadow-inner flex flex-col gap-space-xs">
+<p>
+                  ¡Entendido! He diseñado la estructura del tablero Kanban optimizada para la fase de arquitectura, distribuyendo las prioridades y estimaciones de esfuerzo según el backlog del sprint.
+                </p>
+<!-- Accordion: Reasoning trace -->
+<div class="mt-space-xs p-space-xs rounded bg-surface-container-lowest/60 text-outline font-code-sm text-code-sm flex items-center justify-between">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-tertiary">check_circle</span>
+                    Razonamiento: Mapeo de dependencias de flujo CRDT y WebSockets pre-configurados.
+                  </span>
+<button class="hover:text-on-surface transition-colors flex items-center gap-0.5">
+                    Detalles <span class="material-symbols-outlined text-[14px]">expand_more</span>
+</button>
+</div>
+</div>
+<!-- Interactive Preview Card: Kanban Artifact -->
+<div class="bg-surface-container-lowest rounded-xl p-space-md shadow-2xl relative overflow-hidden flex flex-col gap-space-md">
+<div class="absolute -top-12 -right-12 w-48 h-48 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
+<!-- Preview Header Bar -->
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-sm">
+<div class="w-7 h-7 rounded-lg bg-surface-container-high flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[18px]">view_kanban</span>
+</div>
+<div>
+<h4 class="font-title-md text-title-md text-on-surface">Tablero Propuesto: Arquitectura NexusBoard Core</h4>
+<p class="font-body-md text-code-sm text-outline">Espacio asignado: Core Product Lab • 4 Columnas • 5 Tarjetas</p>
+</div>
+</div>
+<span class="px-space-xs py-0.5 rounded bg-surface-container-high text-primary font-code-sm text-code-sm uppercase tracking-wider font-semibold">Previsualización Live</span>
+</div>
+<!-- Mini Kanban Board Mockup (4 Columns) -->
+<div class="grid grid-cols-1 md:grid-cols-4 gap-space-sm">
+<!-- Col 1: Por Hacer -->
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-space-xs">
+<div class="flex items-center justify-between pb-1">
+<span class="font-label-sm text-label-sm uppercase tracking-wide text-outline font-semibold">Por Hacer</span>
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-outline text-code-sm font-code-sm flex items-center justify-center font-bold">2</span>
+</div>
+<!-- Task 1 -->
+<div class="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1 hover:bg-surface-container-high transition-colors cursor-pointer">
+<span class="font-label-md text-label-md text-on-surface font-medium leading-tight">Diseño de schema de datos</span>
+<div class="flex items-center justify-between mt-1">
+<span class="px-1.5 py-0.5 rounded bg-secondary-container text-on-secondary-container font-code-sm text-code-sm">PostgreSQL</span>
+<span class="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[12px]">schedule</span> 6h
+                        </span>
+</div>
+</div>
+<!-- Task 2 -->
+<div class="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1 hover:bg-surface-container-high transition-colors cursor-pointer">
+<span class="font-label-md text-label-md text-on-surface font-medium leading-tight">Benchmark de latencia Sync</span>
+<div class="flex items-center justify-between mt-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-outline font-code-sm text-code-sm">Performance</span>
+<span class="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[12px]">schedule</span> 4h
+                        </span>
+</div>
+</div>
+</div>
+<!-- Col 2: En Proceso -->
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-space-xs">
+<div class="flex items-center justify-between pb-1">
+<span class="font-label-sm text-label-sm uppercase tracking-wide text-primary font-semibold">En Proceso</span>
+<span class="w-5 h-5 rounded-full bg-primary/20 text-primary text-code-sm font-code-sm flex items-center justify-center font-bold">1</span>
+</div>
+<!-- Task 3 -->
+<div class="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1 hover:bg-surface-container-high transition-colors cursor-pointer">
+<span class="font-label-md text-label-md text-on-surface font-medium leading-tight">Setup de WebSockets CRDT</span>
+<div class="flex items-center justify-between mt-1">
+<span class="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-code-sm text-code-sm font-semibold">Realtime</span>
+<span class="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[12px]">schedule</span> 12h
+                        </span>
+</div>
+</div>
+</div>
+<!-- Col 3: En Review -->
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-space-xs">
+<div class="flex items-center justify-between pb-1">
+<span class="font-label-sm text-label-sm uppercase tracking-wide text-outline font-semibold">En Review</span>
+<span class="w-5 h-5 rounded-full bg-surface-container-high text-outline text-code-sm font-code-sm flex items-center justify-center font-bold">1</span>
+</div>
+<!-- Task 4 -->
+<div class="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1 hover:bg-surface-container-high transition-colors cursor-pointer">
+<span class="font-label-md text-label-md text-on-surface font-medium leading-tight">Mapeo de endpoints GraphQL</span>
+<div class="flex items-center justify-between mt-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-outline font-code-sm text-code-sm">API Schema</span>
+<span class="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[12px]">schedule</span> 5h
+                        </span>
+</div>
+</div>
+</div>
+<!-- Col 4: Listo -->
+<div class="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-space-xs">
+<div class="flex items-center justify-between pb-1">
+<span class="font-label-sm text-label-sm uppercase tracking-wide text-tertiary font-semibold">Listo</span>
+<span class="w-5 h-5 rounded-full bg-tertiary-container/30 text-tertiary text-code-sm font-code-sm flex items-center justify-center font-bold">1</span>
+</div>
+<!-- Task 5 -->
+<div class="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1 hover:bg-surface-container-high transition-colors cursor-pointer">
+<span class="font-label-md text-label-md text-on-surface font-medium leading-tight">Definición de modelos C4</span>
+<div class="flex items-center justify-between mt-1">
+<span class="px-1.5 py-0.5 rounded bg-tertiary-container text-on-tertiary-container font-code-sm text-code-sm">Docu</span>
+<span class="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[12px]">schedule</span> 8h
+                        </span>
+</div>
+</div>
+</div>
+</div>
+<!-- Preview Actions Call to Action -->
+<div class="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-space-xs bg-surface-container-low/50 p-space-sm rounded-lg">
+<div class="flex items-center gap-space-xs text-outline font-code-sm text-code-sm">
+<span class="material-symbols-outlined text-[16px] text-tertiary">check</span>
+                    Total estimado del tablero: 35 horas de ingeniería
+                  </div>
+<div class="flex items-center gap-space-xs w-full sm:w-auto">
+<button class="flex-1 sm:flex-none px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md font-semibold transition-colors flex items-center justify-center gap-1 shadow-sm">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+                      Editar antes de insertar
+                    </button>
+<button class="flex-1 sm:flex-none px-space-md py-2 rounded-lg bg-gradient-to-r from-primary-container via-primary-container to-secondary-container text-on-primary-container hover:shadow-[0_0_20px_rgba(128,131,255,0.45)] hover:text-white transition-all font-label-md text-label-md font-semibold flex items-center justify-center gap-1 shadow-md">
+<span class="material-symbols-outlined text-[18px]">bolt</span>
+                      Aplicar directamente al Proyecto (Crear en Kanban)
+                    </button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Message 3: User Follow-up -->
+<div class="flex items-start justify-end gap-space-sm">
+<div class="flex flex-col items-end max-w-xl">
+<div class="flex items-center gap-space-xs mb-1">
+<span class="font-label-sm text-label-sm text-outline">Tú</span>
+<span class="font-code-sm text-code-sm text-outline/70">10:43 AM</span>
+</div>
+<div class="p-space-md rounded-2xl rounded-tr-none bg-surface-container-highest text-on-surface font-body-md text-body-md shadow-md">
+                ¿Puedes añadir estimaciones de tiempo a cada tarjeta?
+              </div>
+</div>
+<div class="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary font-label-md text-label-md font-bold mt-1 shadow-sm">
+              TÚ
+            </div>
+</div>
+<!-- Message 4: Nexus AI Follow-up & Confirmation -->
+<div class="flex items-start gap-space-sm">
+<div class="w-8 h-8 rounded-full bg-gradient-to-tr from-primary-container to-tertiary-container flex items-center justify-center text-on-primary-container shadow-md shadow-primary-container/30 mt-1">
+<span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+</div>
+<div class="flex flex-col gap-space-xs max-w-xl flex-1">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-md text-label-md font-semibold text-primary">Nexus AI</span>
+<span class="font-code-sm text-code-sm text-outline/70">10:43 AM</span>
+</div>
+<div class="p-space-md rounded-2xl rounded-tl-none bg-surface-container-low text-on-surface font-body-md text-body-md shadow-inner flex flex-col gap-space-xs">
+<p>
+                  ¡Actualizado de inmediato! He recalculado la capacidad y sumado los tiempos estimados a cada tarjeta visual, con un total acumulado de 35 horas. He sincronizado la previsualización superior con estos nuevos parámetros.
+                </p>
+<div class="flex items-center gap-space-xs mt-1">
+<span class="px-space-xs py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label-sm text-label-sm flex items-center gap-1 font-semibold">
+<span class="material-symbols-outlined text-[13px]">cloud_done</span> Autoguardado en workspace
+                  </span>
+<span class="text-outline font-code-sm text-code-sm">• Hash #NB-ARC-892</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Sticky Bottom Input Prompt Bar -->
+<div class="flex flex-col gap-space-xs bg-surface-container-low/90 backdrop-blur-xl p-space-md rounded-xl shadow-2xl relative">
+<!-- Quick Command Shortcuts -->
+<div class="flex items-center gap-space-xs overflow-x-auto pb-1">
+<span class="text-outline font-label-sm text-label-sm uppercase tracking-wide mr-1 flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">terminal</span> Accesos:
+            </span>
+<button class="px-space-sm py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-primary font-code-sm text-code-sm flex items-center gap-1 transition-colors">
+<span class="font-bold">/kanban</span> Crear Tablero
+            </button>
+<button class="px-space-sm py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-tertiary font-code-sm text-code-sm flex items-center gap-1 transition-colors">
+<span class="font-bold">/resumen</span> Minuta Rápida
+            </button>
+<button class="px-space-sm py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-secondary font-code-sm text-code-sm flex items-center gap-1 transition-colors">
+<span class="font-bold">/mindmap</span> Árbol de Conceptos
+            </button>
+<button class="px-space-sm py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-outline font-code-sm text-code-sm flex items-center gap-1 transition-colors">
+<span class="font-bold">/refactor</span> Optimizar Tareas
+            </button>
+</div>
+<!-- Input Bar & Interactive Actions -->
+<div class="flex items-center gap-space-sm bg-surface-container-lowest/90 px-space-md py-space-sm rounded-lg shadow-inner focus-within:shadow-[0_0_15px_rgba(192,193,255,0.25)] transition-all">
+<button class="text-outline hover:text-primary transition-colors" title="Adjuntar archivo o nota de pizarrón">
+<span class="material-symbols-outlined text-[20px]">attach_file</span>
+</button>
+<input class="flex-1 bg-transparent text-on-surface placeholder:text-outline font-body-md text-body-md outline-none" placeholder="Escribe un comando o pide a Nexus AI que automatice tareas..." type="text" value=""/>
+<div class="flex items-center gap-space-xs">
+<button class="w-8 h-8 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-colors" title="Dictar por voz">
+<span class="material-symbols-outlined text-[19px]">mic</span>
+</button>
+<button class="px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary shadow-[0_0_16px_rgba(128,131,255,0.5)] font-label-md text-label-md font-bold flex items-center gap-1 transition-all">
+<span>Enviar</span>
+<span class="material-symbols-outlined text-[16px]">send</span>
+</button>
+</div>
+</div>
+<div class="flex items-center justify-between px-space-xs">
+<span class="font-code-sm text-code-sm text-outline">Pulsa <kbd class="px-1 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-code-sm">Enter</kbd> para generar o <kbd class="px-1 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-code-sm">Shift + Enter</kbd> para nueva línea</span>
+<span class="font-code-sm text-code-sm text-tertiary flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span> Auto-sincronizado con Canvas
+            </span>
+</div>
+</div>
+</div>
+<!-- Right Column: Sidebar of Automations, Quick Templates & Active Agents (4 cols) -->
+<div class="lg:col-span-4 flex flex-col gap-space-lg">
+<!-- Section: Active AI Agents -->
+<div class="bg-surface-container/60 backdrop-blur-xl p-space-md rounded-xl shadow-lg flex flex-col gap-space-md">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-tertiary text-[20px]">smart_toy</span>
+<h3 class="font-headline-md text-title-md text-on-surface">Agentes Autónomos Activos</h3>
+</div>
+<span class="w-2 h-2 rounded-full bg-tertiary animate-pulse"></span>
+</div>
+<!-- Agent 1: Nexus Tareas -->
+<div class="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-colors flex items-center justify-between group cursor-pointer shadow-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-primary-container/20 text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">checklist</span>
+</div>
+<div class="flex flex-col">
+<span class="font-title-md text-label-md text-on-surface group-hover:text-primary transition-colors">Nexus Tareas</span>
+<span class="font-body-md text-code-sm text-outline">Monitoreando estado del backlog</span>
+</div>
+</div>
+<span class="px-space-xs py-0.5 rounded bg-tertiary-container/30 text-tertiary font-code-sm text-code-sm font-semibold">Ejecutando</span>
+</div>
+<!-- Agent 2: Nexus Calendario -->
+<div class="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-colors flex items-center justify-between group cursor-pointer shadow-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-secondary-container/20 text-secondary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">event_available</span>
+</div>
+<div class="flex flex-col">
+<span class="font-title-md text-label-md text-on-surface group-hover:text-secondary transition-colors">Nexus Calendario</span>
+<span class="font-body-md text-code-sm text-outline">Sincronización Google Cal / Agenda</span>
+</div>
+</div>
+<span class="px-space-xs py-0.5 rounded bg-surface-container-highest text-outline font-code-sm text-code-sm">Standby</span>
+</div>
+<!-- Agent 3: Nexus Arquitecto -->
+<div class="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-colors flex items-center justify-between group cursor-pointer shadow-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-9 h-9 rounded-lg bg-tertiary-container/20 text-tertiary flex items-center justify-center">
+<span class="material-symbols-outlined text-[20px]">architecture</span>
+</div>
+<div class="flex flex-col">
+<span class="font-title-md text-label-md text-on-surface group-hover:text-tertiary transition-colors">Nexus Arquitecto</span>
+<span class="font-body-md text-code-sm text-outline">Validación de esquemas C4</span>
+</div>
+</div>
+<span class="px-space-xs py-0.5 rounded bg-tertiary-container/30 text-tertiary font-code-sm text-code-sm font-semibold">Activo</span>
+</div>
+</div>
+<!-- Section: Frequent Automations & Quick Triggers -->
+<div class="bg-surface-container/60 backdrop-blur-xl p-space-md rounded-xl shadow-lg flex flex-col gap-space-md">
+<div class="flex items-center justify-between pb-space-xs">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">bolt</span>
+<h3 class="font-headline-md text-title-md text-on-surface">Acciones Frecuentes</h3>
+</div>
+<span class="font-label-sm text-label-sm uppercase tracking-wide text-outline">Plantillas 1-Click</span>
+</div>
+<!-- Trigger 1: Notes to Tickets -->
+<div class="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-all flex flex-col gap-1 cursor-pointer group shadow-sm">
+<div class="flex items-center justify-between">
+<span class="font-title-md text-label-md text-on-surface group-hover:text-primary transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[17px] text-primary">draw</span>
+                Convertir notas de pizarrón en tickets
+              </span>
+<span class="material-symbols-outlined text-outline group-hover:translate-x-1 transition-transform text-[16px]">arrow_forward</span>
+</div>
+<p class="font-body-md text-code-sm text-outline">
+              Escanea formas y notas adhesivas del Pizarrón y genera automáticamente tareas con asignaciones en Kanban.
+            </p>
+</div>
+<!-- Trigger 2: Meet Minutes Synthesis -->
+<div class="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-all flex flex-col gap-1 cursor-pointer group shadow-sm">
+<div class="flex items-center justify-between">
+<span class="font-title-md text-label-md text-on-surface group-hover:text-tertiary transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[17px] text-tertiary">videocam</span>
+                Sintetizar minuta de Google Meet
+              </span>
+<span class="material-symbols-outlined text-outline group-hover:translate-x-1 transition-transform text-[16px]">arrow_forward</span>
+</div>
+<p class="font-body-md text-code-sm text-outline">
+              Extrae compromisos, decisiones clave y genera resumen ejecutivo directo al canal de Cowork.
+            </p>
+</div>
+<!-- Trigger 3: Sprint Velocity Calculator -->
+<div class="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-all flex flex-col gap-1 cursor-pointer group shadow-sm">
+<div class="flex items-center justify-between">
+<span class="font-title-md text-label-md text-on-surface group-hover:text-secondary transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[17px] text-secondary">speed</span>
+                Calcular velocidad de sprint
+              </span>
+<span class="material-symbols-outlined text-outline group-hover:translate-x-1 transition-transform text-[16px]">arrow_forward</span>
+</div>
+<p class="font-body-md text-code-sm text-outline">
+              Analiza los puntos de historia completados en los últimos 3 ciclos y ajusta estimaciones futuras.
+            </p>
+</div>
+<button class="w-full py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-outline hover:text-on-surface transition-colors font-label-md text-label-md font-semibold flex items-center justify-center gap-1 shadow-sm">
+<span class="material-symbols-outlined text-[16px]">add_circle</span>
+            Crear Nueva Automatización Custom
+          </button>
+</div>
+<!-- Section: Mini Telemetry Widget -->
+<div class="bg-surface-container-low/70 backdrop-blur-md p-space-md rounded-xl shadow-md flex flex-col gap-space-sm">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm uppercase tracking-wide text-outline">Rendimiento de Inferencia</span>
+<span class="font-code-sm text-code-sm text-tertiary font-bold">128 tok/s</span>
+</div>
+<!-- Sparkline Mini Visual -->
+<div class="h-10 w-full flex items-end gap-1 pt-2">
+<div class="flex-1 bg-primary/20 hover:bg-primary/50 transition-colors rounded-t h-4"></div>
+<div class="flex-1 bg-primary/20 hover:bg-primary/50 transition-colors rounded-t h-6"></div>
+<div class="flex-1 bg-primary/20 hover:bg-primary/50 transition-colors rounded-t h-5"></div>
+<div class="flex-1 bg-primary/40 hover:bg-primary/70 transition-colors rounded-t h-8"></div>
+<div class="flex-1 bg-primary/30 hover:bg-primary/60 transition-colors rounded-t h-7"></div>
+<div class="flex-1 bg-tertiary hover:bg-tertiary-fixed transition-colors rounded-t h-10"></div>
+</div>
+<div class="flex items-center justify-between text-outline font-code-sm text-code-sm">
+<span>Latencia: 42ms</span>
+<span>Uptime: 99.98%</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div></main></div></body></html>

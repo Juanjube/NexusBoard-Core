@@ -1,0 +1,6 @@
+{
+  "name": "NexusBoard Core",
+  "description": "Espacio de trabajo colaborativo espacial con Pizarrón Infinito, Tablero Kanban, Agenda con sincronización de Google Calendar, Mapas Mentales con IA y Asistente Autónomo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&amp;family=Plus+Jakarta+Sans:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"secondary-container":"#2f3aa3","on-tertiary-fixed":"#002113","on-secondary-fixed-variant":"#2f3aa3","on-secondary":"#131e8c","primary":"#c0c1ff","on-surface":"#dae2fd","surface-container-highest":"#2d3449","tertiary-fixed":"#6ffbbe","error-container":"#93000a","on-tertiary":"#003824","on-tertiary-container":"#000703","inverse-surface":"#dae2fd","secondary-fixed-dim":"#bdc2ff","error":"#ffb4ab","inverse-on-surface":"#283044","background":"#0b1326","on-primary-fixed":"#07006c","surface-container":"#171f33","tertiary-container":"#00885d","tertiary":"#4edea3","surface-container-low":"#131b2e","primary-fixed":"#e1e0ff","tertiary-fixed-dim":"#4edea3","on-primary-fixed-variant":"#2f2ebe","inverse-primary":"#494bd6","surface-bright":"#31394d","on-background":"#dae2fd","outline":"#908fa0","on-error-container":"#ffdad6","on-secondary-container":"#a8afff","outline-variant":"#464554","surface-container-high":"#222a3d","primary-fixed-dim":"#c0c1ff","primary-container":"#8083ff","surface-variant":"#2d3449","surface-dim":"#0b1326","on-secondary-fixed":"#000767","secondary-fixed":"#e0e0ff","surface-container-lowest":"#060e20","surface-tint":"#c0c1ff","surface":"#0b1326","on-error":"#690005","secondary":"#bdc2ff","on-primary-container":"#0d0096","on-tertiary-fixed-variant":"#005236","on-primary":"#1000a9","on-surface-variant":"#c7c4d7"},borderRadius:{"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"},spacing:{"margin-mobile":"0.75rem","margin":"1.5rem","space-md":"0.75rem","space-lg":"1.25rem","gutter":"1rem","space-xl":"2rem","gutter-compact":"0.5rem","space-xs":"0.25rem","space-sm":"0.5rem"},fontFamily:{"body-md":["Inter"],"display-lg":["Plus Jakarta Sans"],"display-lg-mobile":["Plus Jakarta Sans"],"headline-md":["Plus Jakarta Sans"],"title-md":["Inter"],"code-sm":["Inter"],"label-md":["Inter"],"headline-lg-mobile":["Plus Jakarta Sans"],"label-sm":["Inter"],"body-lg":["Inter"],"headline-lg":["Plus Jakarta Sans"]},fontSize:{"body-md":["13px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"display-lg":["48px",{"lineHeight":"56px","letterSpacing":"-0.03em","fontWeight":"700"}],"display-lg-mobile":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"700"}],"headline-md":["22px",{"lineHeight":"28px","letterSpacing":"-0.015em","fontWeight":"600"}],"title-md":["16px",{"lineHeight":"24px","letterSpacing":"-0.01em","fontWeight":"600"}],"code-sm":["11px",{"lineHeight":"16px","letterSpacing":"0.02em","fontWeight":"500"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.01em","fontWeight":"500"}],"headline-lg-mobile":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.03em","fontWeight":"600"}],"body-lg":["15px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"400"}],"headline-lg":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface text-on-surface font-body-md text-body-md selection:bg-primary-container selection:text-on-primary-container min-h-screen"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-low shadow-[0_1px_8px_rgba(0,0,0,0.25)] z-50 flex flex-col justify-between"><div class="flex flex-col"><div class="h-16 px-space-md flex items-center justify-between bg-surface-container-low"><div class="flex items-center gap-space-xs"><div class="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shadow-[0_0_12px_rgba(192,193,255,0.45)]"><span class="material-symbols-outlined text-surface text-[18px]">hub</span></div><span class="font-headline-md text-title-md text-on-surface tracking-tight ml-space-xs">NexusBoard</span></div><span class="px-space-xs py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm tracking-wider uppercase font-semibold shadow-inner">v2.0 PRO</span></div><div class="px-space-md py-space-xs"><p class="px-space-xs font-label-sm text-label-sm uppercase tracking-wider text-outline mb-space-xs">Espacio de Trabajo</p><nav class="flex flex-col gap-space-xs" data-active-classes="bg-surface-container-highest text-on-surface font-title-md shadow-sm border-l-2 border-primary"><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="dashboard" href="#">Dashboard</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="pizarron" href="#">Pizarrón</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="kanban" href="#">Kanban</a><a aria-current="page" class="px-space-md py-space-sm rounded-lg transition-colors bg-surface-container-highest text-on-surface font-title-md shadow-sm border-l-2 border-primary" data-path="agenda" href="#">Agenda</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="mapas-mentales" href="#">Mapas Mentales</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="asistente-ia" href="#">Asistente IA</a><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="cowork-equipo" href="#">Cowork &amp; Equipo</a></nav></div></div><div class="p-space-md flex flex-col gap-space-xs bg-surface-container-lowest"><button class="w-full flex items-center justify-between p-space-sm rounded-lg bg-surface-container hover:bg-surface-container-high transition-colors text-left" type="button"><div class="flex items-center gap-space-sm"><div class="w-6 h-6 rounded bg-primary-container text-on-primary-container flex items-center justify-center font-label-sm text-label-sm font-bold shadow-sm">C</div><div class="flex flex-col"><span class="font-label-md text-label-md text-on-surface">Core Product Lab</span><span class="font-label-sm text-label-sm text-outline">Equipo Principal</span></div></div><span class="material-symbols-outlined text-outline text-[18px]">unfold_more</span></button><nav class="flex flex-col" data-active-classes="bg-surface-container-highest text-on-surface font-title-md"><a class="px-space-md py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors font-label-md text-label-md" data-path="configuracion" href="#">Configuración</a></nav></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-low/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.18)] z-40 flex items-center justify-between px-space-lg"><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs"><span class="font-title-md text-title-md text-on-surface tracking-tight">NexusBoard Core</span><span class="px-space-xs py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm font-semibold tracking-wide">v2.4-RC</span><span class="px-space-xs py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label-sm text-label-sm flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>En vivo</span></div></div><div class="flex-1 max-w-md mx-space-lg"><div class="relative flex items-center"><span class="material-symbols-outlined absolute left-3 text-primary text-[18px]">auto_awesome</span><input class="w-full bg-surface-container-lowest/80 text-on-surface placeholder:text-outline pl-9 pr-16 py-1.5 rounded-lg text-label-md font-label-md outline-none focus:ring-1 focus:ring-primary shadow-inner transition-all" placeholder="Buscar o preguntar a Nexus AI..." type="text"/><kbd class="absolute right-2 px-1.5 py-0.5 rounded bg-surface-container-high text-outline text-code-sm font-code-sm">⌘K</kbd></div></div><div class="flex items-center gap-space-md"><div class="hidden xl:flex items-center gap-space-xs"><span class="text-outline font-label-sm text-label-sm mr-1">Cowork en Vivo:</span><div class="flex -space-x-2"><div class="relative" title="Juan"><div class="w-7 h-7 rounded-full bg-[#3B82F6] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">J</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div><div class="relative" title="María"><div class="w-7 h-7 rounded-full bg-[#EC4899] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">M</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div><div class="relative" title="Carlos"><div class="w-7 h-7 rounded-full bg-[#8B5CF6] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">C</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div><div class="relative" title="Sarah"><div class="w-7 h-7 rounded-full bg-[#10B981] flex items-center justify-center text-white text-[11px] font-bold shadow-sm ring-2 ring-surface-container-low">S</div><span class="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></div></div></div><button class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary transition-all font-label-md text-label-md font-semibold shadow-[0_0_12px_rgba(128,131,255,0.35)]" type="button"><span class="material-symbols-outlined text-[16px]">share</span>Compartir</button><button class="relative p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" title="Notificaciones" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-tertiary ring-2 ring-surface-container-low"></span></button><div class="flex items-center"><img alt="Perfil de Usuario" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD6wziO5qELSfTqQiU2W2hSCazNFp_zLZvKiNim7cYcZERuveuD5oeQ8tdzlemRoTChrhTnJZ-4MycE9HED8APHEb97fbgKxBYvGj0MUoLA8KUfzlXr2BVDwjWhS5kA-YKxkm3bf7yWVF39KaZa8yD7D7kzLoKoMCxx61JR6wMZOvW8Dbtzu9Roz4IY48VXYgpxla_TaLuleFElC3Q93f9VLobxSOSM8T5vO37VPa9pp-8G707WEBD0aA"/></div></div></header><main class="w-full pt-16 min-h-screen bg-surface-container-lowest text-on-surface"><div class="flex flex-col w-full">
+<div class="p-space-lg flex flex-col xl:flex-row gap-space-lg w-full">
+<!-- Panel Izquierdo: Cuadrícula de Calendario y Control (65%) -->
+<section class="w-full xl:w-[65%] flex flex-col gap-space-md">
+<!-- Barra Superior de Navegación y Sincronización -->
+<div class="bg-surface-container rounded-xl p-space-md shadow-md flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md flex-wrap">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-md text-headline-md text-on-surface">Octubre 2024</span>
+<div class="flex items-center bg-surface-container-low rounded-lg p-0.5 ml-space-xs">
+<button class="w-7 h-7 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Semana anterior">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+</button>
+<button class="w-7 h-7 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" title="Semana siguiente">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+</div>
+<button class="px-space-md py-1 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface font-label-md text-label-md transition-all shadow-sm">
+              Hoy
+            </button>
+</div>
+<!-- Selector de Modo de Vista -->
+<div class="flex items-center bg-surface-container-lowest rounded-lg p-1">
+<button class="px-space-md py-1 rounded-md text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-colors">Mes</button>
+<button class="px-space-md py-1 rounded-md bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-semibold shadow-sm">Semana</button>
+<button class="px-space-md py-1 rounded-md text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-colors">Día</button>
+</div>
+</div>
+<div class="flex items-center gap-space-sm flex-wrap">
+<!-- Sincronización Google Calendar Badge -->
+<div class="flex items-center gap-2 px-space-md py-1.5 rounded-lg bg-surface-container-lowest shadow-inner">
+<svg class="w-4 h-4 shrink-0" viewbox="0 0 24 24">
+<path d="M22.5 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
+<path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
+<path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05"></path>
+<path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"></path>
+</svg>
+<span class="font-label-sm text-label-sm text-on-surface font-medium hidden sm:inline">Google Calendar Sincronizado</span>
+<span class="w-2 h-2 rounded-full bg-tertiary animate-pulse" title="Sincronización en tiempo real activa"></span>
+</div>
+<!-- Botón de Acción Principal -->
+<button class="flex items-center gap-1.5 px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary transition-all font-label-md text-label-md font-semibold shadow-md">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Nuevo Evento</span>
+</button>
+</div>
+</div>
+<!-- Leyenda de Categorías de Eventos -->
+<div class="flex items-center gap-space-lg px-space-xs text-label-sm font-label-sm text-on-surface-variant overflow-x-auto py-1">
+<span class="text-outline uppercase tracking-wider text-code-sm font-code-sm">Leyenda:</span>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary-container"></span>
+<span>Google Calendar</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container"></span>
+<span>NexusBoard Core</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary"></span>
+<span>Sesión de Equipo</span>
+</div>
+<div class="ml-auto hidden md:flex items-center gap-1 text-outline">
+<span class="material-symbols-outlined text-[14px]">lock_clock</span>
+<span>Zona: GMT-5 (Bogotá/Lima)</span>
+</div>
+</div>
+<!-- Cuadrícula Semanal Interactiva -->
+<div class="bg-surface-container rounded-xl shadow-md overflow-hidden flex flex-col">
+<!-- Fila de Encabezados de Días -->
+<div class="grid grid-cols-8 bg-surface-container-high text-center py-2.5">
+<div class="text-outline font-label-sm text-label-sm flex items-center justify-center">
+<span class="material-symbols-outlined text-[16px]">schedule</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="font-label-sm text-label-sm text-outline">Lun</span>
+<span class="font-title-md text-title-md text-on-surface">21</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="font-label-sm text-label-sm text-outline">Mar</span>
+<span class="font-title-md text-title-md text-on-surface">22</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="font-label-sm text-label-sm text-outline">Mié</span>
+<span class="font-title-md text-title-md text-on-surface">23</span>
+</div>
+<!-- Día Actual Resaltado -->
+<div class="flex flex-col items-center relative">
+<span class="font-label-sm text-label-sm text-primary font-bold">Jue</span>
+<div class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center font-title-md text-title-md shadow-sm">24</div>
+</div>
+<div class="flex flex-col items-center">
+<span class="font-label-sm text-label-sm text-outline">Vie</span>
+<span class="font-title-md text-title-md text-on-surface">25</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="font-label-sm text-label-sm text-outline">Sáb</span>
+<span class="font-title-md text-title-md text-on-surface-variant">26</span>
+</div>
+<div class="flex flex-col items-center">
+<span class="font-label-sm text-label-sm text-outline">Dom</span>
+<span class="font-title-md text-title-md text-on-surface-variant">27</span>
+</div>
+</div>
+<!-- Cuerpo de Horarios (8:00 a 18:00) -->
+<div class="relative overflow-y-auto max-h-[640px] select-none bg-surface-container-low">
+<!-- Indicador de Tiempo Actual (10:45 AM) -->
+<div class="absolute left-0 right-0 z-30 pointer-events-none flex items-center" style="top: 165px;">
+<div class="w-[12.5%] text-right pr-2">
+<span class="px-1.5 py-0.5 rounded bg-error text-on-error font-code-sm text-code-sm font-bold shadow-sm">10:45</span>
+</div>
+<div class="w-[87.5%] h-0.5 bg-error shadow-[0_0_8px_rgba(255,180,171,0.8)] relative flex items-center">
+<span class="w-2.5 h-2.5 rounded-full bg-error -ml-1 shadow-sm"></span>
+</div>
+</div>
+<!-- Filas por Horas -->
+<div class="flex flex-col">
+<!-- 08:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low/40 hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">08:00</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 09:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low hover:bg-surface-container/30 transition-colors relative">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">09:00</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<!-- Jueves 24: Daily Standup (GCal) 09:30 - 10:00 -->
+<div class="p-1 relative">
+<div class="absolute inset-x-1 top-8 bottom-0 rounded-lg bg-secondary-container text-on-secondary-container p-2 shadow-sm flex flex-col justify-between overflow-hidden cursor-pointer hover:brightness-110 transition-all z-10">
+<div class="flex items-center justify-between">
+<span class="font-code-sm text-code-sm opacity-80">09:30 - 10:00</span>
+<span class="material-symbols-outlined text-[13px]" title="Sincronizado vía GCal">calendar_today</span>
+</div>
+<span class="font-label-sm text-label-sm font-semibold truncate">Daily Standup</span>
+</div>
+</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 10:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low/40 hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">10:00</div>
+<div class="p-1"></div>
+<!-- Martes 22: Sesión de Arquitectura -->
+<div class="p-1 relative">
+<div class="absolute inset-x-1 top-1 bottom-1 rounded-lg bg-surface-container-highest text-on-surface p-2 shadow-sm flex flex-col justify-between overflow-hidden cursor-pointer hover:bg-surface-bright transition-colors">
+<span class="font-code-sm text-code-sm text-outline">10:00 - 11:00</span>
+<span class="font-label-sm text-label-sm truncate">Review API Schema</span>
+</div>
+</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 11:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">11:00</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<!-- Jueves 24: Sprint Review NexusBoard (11:00 - 12:30 -> spans 1.5 blocks) -->
+<div class="p-1 relative">
+<div class="absolute inset-x-1 top-1 h-[88px] rounded-lg bg-primary-container text-on-primary-container p-2 shadow-md flex flex-col justify-between overflow-hidden cursor-pointer hover:brightness-105 transition-all z-20">
+<div class="flex items-center justify-between">
+<span class="font-code-sm text-code-sm font-semibold">11:00 - 12:30</span>
+<span class="material-symbols-outlined text-[14px]">view_kanban</span>
+</div>
+<span class="font-label-sm text-label-sm font-bold leading-tight">Sprint Review &amp; Demo Pizarrón</span>
+<span class="font-code-sm text-code-sm opacity-80 truncate">Sala Principal Cowork</span>
+</div>
+</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 12:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low/40 hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">12:00</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<!-- Miércoles 23: Sync de Diseño -->
+<div class="p-1 relative">
+<div class="absolute inset-x-1 top-2 bottom-2 rounded-lg bg-secondary-container/80 text-on-secondary-container p-1.5 shadow-sm overflow-hidden truncate">
+<span class="font-label-sm text-label-sm font-semibold">Design System Sync</span>
+</div>
+</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 13:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">13:00</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 14:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low/40 hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">14:00</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<!-- Jueves 24: Coworking Abierto (14:00 - 15:00) Verde Menta -->
+<div class="p-1 relative">
+<div class="absolute inset-x-1 top-1 bottom-1 rounded-lg bg-tertiary-container text-on-tertiary-container p-2 shadow-sm flex flex-col justify-between overflow-hidden cursor-pointer hover:brightness-110 transition-all z-10">
+<div class="flex items-center justify-between">
+<span class="font-code-sm text-code-sm font-medium">14:00 - 15:00</span>
+<span class="material-symbols-outlined text-[14px]">group_work</span>
+</div>
+<span class="font-label-sm text-label-sm font-bold truncate">Coworking: Brainstorming UX</span>
+</div>
+</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 15:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">15:00</div>
+<!-- Lunes 21: Sync con Clientes -->
+<div class="p-1 relative">
+<div class="absolute inset-x-1 top-1 bottom-1 rounded-lg bg-secondary-container text-on-secondary-container p-2 shadow-sm flex flex-col justify-between overflow-hidden cursor-pointer hover:brightness-110 transition-all">
+<div class="flex items-center justify-between">
+<span class="font-code-sm text-code-sm">15:00 - 16:00</span>
+<span class="material-symbols-outlined text-[13px]">calendar_today</span>
+</div>
+<span class="font-label-sm text-label-sm font-semibold truncate">Sync con Stakeholders</span>
+</div>
+</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 16:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low/40 hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">16:00</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<!-- Jueves 24: Refactor CRDT (16:30 - 18:00 -> spans 1.5 blocks) -->
+<div class="p-1 relative">
+<div class="absolute inset-x-1 top-8 h-[88px] rounded-lg bg-primary-container text-on-primary-container p-2 shadow-md flex flex-col justify-between overflow-hidden cursor-pointer hover:brightness-105 transition-all z-20">
+<div class="flex items-center justify-between">
+<span class="font-code-sm text-code-sm">16:30 - 18:00</span>
+<span class="material-symbols-outlined text-[14px]">code</span>
+</div>
+<span class="font-label-sm text-label-sm font-bold">Sesión: Refactor CRDT</span>
+<span class="font-code-sm text-code-sm opacity-80 truncate">Motor Colaborativo</span>
+</div>
+</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 17:00 -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">17:00</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+<!-- 18:00 (Cierre de jornada) -->
+<div class="grid grid-cols-8 h-16 bg-surface-container-low/40 hover:bg-surface-container/30 transition-colors">
+<div class="p-2 text-right font-code-sm text-code-sm text-outline">18:00</div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+<div class="p-1"></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Panel Derecho: Agenda de Hoy & Integración de Cuentas (35%) -->
+<section class="w-full xl:w-[35%] flex flex-col gap-space-lg">
+<!-- Bloque: Agenda de Hoy -->
+<div class="bg-surface-container rounded-xl p-space-lg shadow-md flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-headline-md text-headline-md text-on-surface">Agenda de Hoy</span>
+<span class="font-label-md text-label-md text-outline">Jueves, 24 de Octubre</span>
+</div>
+<span class="px-space-xs py-0.5 rounded bg-surface-container-high text-primary font-code-sm text-code-sm font-semibold">5 eventos</span>
+</div>
+<!-- Lista Cronológica Interactiva -->
+<div class="flex flex-col gap-space-sm mt-space-xs" id="task-list">
+<!-- Elemento 1: Completado -->
+<div class="group flex items-start gap-space-md p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container-high transition-colors">
+<button class="mt-0.5 w-5 h-5 rounded-md bg-tertiary flex items-center justify-center text-on-tertiary transition-colors shadow-sm shrink-0" onclick="this.classList.toggle('bg-tertiary'); this.firstElementChild.classList.toggle('hidden');">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<div class="flex flex-col flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<span class="font-code-sm text-code-sm text-outline">09:00 AM</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-tertiary font-label-sm text-label-sm font-medium">Hecho</span>
+</div>
+<p class="font-body-md text-body-md text-outline line-through mt-0.5 truncate">
+                Revisar PRs pendientes en GitHub
+              </p>
+</div>
+</div>
+<!-- Elemento 2: En curso con Google Meet -->
+<div class="group flex items-start gap-space-md p-space-md rounded-xl bg-surface-container-high shadow-md">
+<button class="mt-0.5 w-5 h-5 rounded-md bg-surface-container-lowest flex items-center justify-center text-on-tertiary transition-colors shadow-inner shrink-0" onclick="this.classList.toggle('bg-tertiary'); this.firstElementChild.classList.toggle('hidden');">
+<span class="material-symbols-outlined text-[16px] hidden">check</span>
+</button>
+<div class="flex flex-col flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<span class="font-code-sm text-code-sm text-primary font-bold">10:30 AM</span>
+<span class="px-1.5 py-0.5 rounded bg-tertiary-container text-on-tertiary-container font-label-sm text-label-sm font-bold animate-pulse">En curso</span>
+</div>
+<p class="font-title-md text-title-md text-on-surface mt-0.5 truncate">
+                Daily Standup de Sprint 42
+              </p>
+<div class="flex items-center gap-space-xs mt-space-sm">
+<a class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-lg bg-secondary-container hover:bg-secondary text-on-secondary-container hover:text-on-secondary font-label-md text-label-md font-semibold transition-all shadow-sm" href="#">
+<span class="material-symbols-outlined text-[16px]">video_call</span>
+<span>Unirse a Google Meet</span>
+</a>
+</div>
+</div>
+</div>
+<!-- Elemento 3: Próximo (Sprint Review) -->
+<div class="group flex items-start gap-space-md p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container-high transition-colors">
+<button class="mt-0.5 w-5 h-5 rounded-md bg-surface-container-lowest flex items-center justify-center text-on-tertiary transition-colors shadow-inner shrink-0" onclick="this.classList.toggle('bg-tertiary'); this.firstElementChild.classList.toggle('hidden');">
+<span class="material-symbols-outlined text-[16px] hidden">check</span>
+</button>
+<div class="flex flex-col flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<span class="font-code-sm text-code-sm text-on-surface-variant">11:00 AM</span>
+<span class="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label-sm text-label-sm font-semibold">Próximo</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface font-semibold mt-0.5 truncate">
+                Sprint Review NexusBoard 2.0
+              </p>
+<span class="font-label-sm text-label-sm text-outline mt-0.5 flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">layers</span>
+                Demostración de Pizarrón Infinito
+              </span>
+</div>
+</div>
+<!-- Elemento 4: Cowork en vivo -->
+<div class="group flex items-start gap-space-md p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container-high transition-colors">
+<button class="mt-0.5 w-5 h-5 rounded-md bg-surface-container-lowest flex items-center justify-center text-on-tertiary transition-colors shadow-inner shrink-0" onclick="this.classList.toggle('bg-tertiary'); this.firstElementChild.classList.toggle('hidden');">
+<span class="material-symbols-outlined text-[16px] hidden">check</span>
+</button>
+<div class="flex flex-col flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<span class="font-code-sm text-code-sm text-outline">02:00 PM</span>
+<span class="px-1.5 py-0.5 rounded bg-tertiary-container/60 text-on-tertiary-container font-label-sm text-label-sm">Equipo</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface mt-0.5 truncate">
+                Sesión de Cowork en vivo en Pizarrón
+              </p>
+<div class="flex items-center gap-2 mt-1">
+<div class="flex -space-x-1.5">
+<span class="w-5 h-5 rounded-full bg-secondary-container text-on-secondary-container font-code-sm text-code-sm flex items-center justify-center font-bold">M</span>
+<span class="w-5 h-5 rounded-full bg-tertiary-container text-on-tertiary-container font-code-sm text-code-sm flex items-center justify-center font-bold">A</span>
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary-container font-code-sm text-code-sm flex items-center justify-center font-bold">+3</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline">Pizarrón #Design-Core</span>
+</div>
+</div>
+</div>
+<!-- Elemento 5: Entrega Kanban -->
+<div class="group flex items-start gap-space-md p-space-md rounded-xl bg-surface-container-low hover:bg-surface-container-high transition-colors">
+<button class="mt-0.5 w-5 h-5 rounded-md bg-surface-container-lowest flex items-center justify-center text-on-tertiary transition-colors shadow-inner shrink-0" onclick="this.classList.toggle('bg-tertiary'); this.firstElementChild.classList.toggle('hidden');">
+<span class="material-symbols-outlined text-[16px] hidden">check</span>
+</button>
+<div class="flex flex-col flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<span class="font-code-sm text-code-sm text-outline">04:30 PM</span>
+<span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-outline font-label-sm text-label-sm">QA Milestone</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface mt-0.5 truncate">
+                Entrega de prototipo Kanban a QA
+              </p>
+<span class="font-label-sm text-label-sm text-outline mt-0.5 flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">assignment_turned_in</span>
+                Release candidate v2.4
+              </span>
+</div>
+</div>
+</div>
+</div>
+<!-- Tarjeta Inferior: Integración de Cuentas -->
+<div class="bg-surface-container rounded-xl p-space-lg shadow-md flex flex-col gap-space-md relative overflow-hidden">
+<!-- Detalle ambiental sutil -->
+<div class="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-primary/10 blur-2xl pointer-events-none"></div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary shadow-sm">
+<span class="material-symbols-outlined text-[20px]">sync</span>
+</div>
+<div class="flex flex-col">
+<span class="font-title-md text-title-md text-on-surface">Integración de Cuentas</span>
+<span class="font-label-sm text-label-sm text-outline">Google Workspace Bridge</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary shadow-[0_0_8px_rgba(78,222,163,0.6)]" title="Canal seguro TLS activo"></span>
+</div>
+<div class="p-space-md rounded-xl bg-surface-container-lowest shadow-inner flex flex-col gap-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-outline">Cuenta Vinculada</span>
+<span class="font-code-sm text-code-sm text-tertiary flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]">verified_user</span>
+              Activo
+            </span>
+</div>
+<span class="font-body-lg text-body-lg text-on-surface font-medium truncate">
+            workspace@empresa.com
+          </span>
+<div class="flex items-center gap-space-md pt-space-xs text-outline font-label-sm text-label-sm">
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[15px] text-primary">event_available</span>
+<span>Google Calendar</span>
+</div>
+<div class="flex items-center gap-1 text-on-surface-variant">
+<span class="material-symbols-outlined text-[15px] text-tertiary">videocam</span>
+<span>Google Meet</span>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-between pt-1">
+<span class="font-code-sm text-code-sm text-outline">Último sync: hace 1 min</span>
+<button class="px-space-md py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface font-label-md text-label-md transition-all shadow-sm flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px]">settings</span>
+<span>Configurar integración</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</div></main></div></body></html>
