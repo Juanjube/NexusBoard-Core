@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ScreenId, Workspace } from '../types';
 
 interface SidebarProps {
@@ -33,15 +34,17 @@ const SidebarTooltip: React.FC<{ text: string; isCollapsed: boolean; children: R
       onMouseLeave={() => setCoords(null)}
     >
       {children}
-      {coords && (
-        <div 
-          style={{ top: coords.top, left: coords.left }}
-          className="fixed -translate-y-1/2 px-3 py-1.5 bg-[#161d31] text-white text-xs font-semibold rounded-lg shadow-2xl border border-outline-variant/35 whitespace-nowrap z-[9999] pointer-events-none animate-in fade-in zoom-in-95 duration-100 flex items-center gap-2"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(112,117,255,0.8)]"></span>
-          {text}
-        </div>
-      )}
+      {coords && typeof document !== 'undefined' &&
+        createPortal(
+          <div 
+            style={{ top: coords.top, left: coords.left }}
+            className="fixed -translate-y-1/2 px-3 py-1.5 bg-[#161d31] text-white text-xs font-semibold rounded-lg shadow-2xl border border-outline-variant/35 whitespace-nowrap z-[9999] pointer-events-none animate-in fade-in zoom-in-95 duration-100 flex items-center gap-2"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(112,117,255,0.8)]"></span>
+            {text}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
@@ -100,6 +103,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [newWsName, setNewWsName] = useState('');
   const [newWsSubtitle, setNewWsSubtitle] = useState('');
   const [newWsIsCowork, setNewWsIsCowork] = useState(false);
+
+  useEffect(() => {
+    if (!showWorkspaceMenu && !showNewWorkspaceModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowWorkspaceMenu(false);
+        setShowNewWorkspaceModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showWorkspaceMenu, showNewWorkspaceModal]);
 
   const navGroups: Array<{
     subtitle: string;
@@ -281,15 +296,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </SidebarTooltip>
             )}
 
-            {/* Dropdown flotante con zonas de trabajo y opción de crear */}
-            {showWorkspaceMenu && (
-              <div className="absolute top-full left-3 right-3 mt-1.5 rounded-xl bg-surface-container-high/95 backdrop-blur-2xl shadow-2xl border border-outline-variant/30 p-1.5 flex flex-col gap-1 z-50 text-[12px] animate-in fade-in duration-150">
-                <div className="px-2.5 py-1 text-outline font-mono text-[10px] uppercase font-semibold flex items-center justify-between">
+            {/* Dropdown inline cuando la barra lateral está expandida */}
+            {showWorkspaceMenu && !effectiveCollapsed && (
+              <div className="absolute top-full left-3 right-3 mt-1.5 rounded-2xl bg-[#131b2e]/98 backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.85)] border border-white/15 p-2.5 flex flex-col gap-1.5 z-[999] text-[12px] animate-in fade-in duration-150">
+                <div className="px-2.5 py-1.5 text-slate-400 font-mono text-[10px] uppercase font-semibold flex items-center justify-between border-b border-white/10 mb-0.5">
                   <span>Zonas de Trabajo</span>
-                  <span className="text-[9px] text-primary">Nexus Mesh</span>
+                  <span className="text-[9px] text-indigo-400">Nexus Mesh</span>
                 </div>
 
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   {workspaces.map((ws) => {
                     const isSelected = ws.id === currentWorkspace.id;
                     return (
@@ -300,49 +315,49 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           if (onSelectWorkspace) onSelectWorkspace(ws);
                           setShowWorkspaceMenu(false);
                         }}
-                        className={`w-full p-2 rounded-lg text-left transition-all flex items-center justify-between ${
+                        className={`w-full p-2.5 rounded-xl text-left transition-all flex items-center justify-between ${
                           isSelected
-                            ? 'bg-primary-container text-on-primary-container font-semibold shadow-sm'
-                            : 'text-on-surface hover:bg-surface-container'
+                            ? 'bg-indigo-500/20 text-indigo-200 font-semibold border border-indigo-500/40 shadow-sm'
+                            : 'bg-[#0a0e17] text-slate-200 hover:bg-[#1a233a] border border-white/5'
                         }`}
                       >
-                        <div className="flex items-center gap-2 overflow-hidden">
-                          <div className={`w-6 h-6 rounded-md ${ws.iconBg} flex items-center justify-center font-bold text-[11px] shrink-0`}>
-                            {ws.iconLetter}
+                        <div className="flex items-center gap-2.5 overflow-hidden">
+                          <div className={`w-7 h-7 rounded-lg ${ws.iconBg} flex items-center justify-center font-bold text-xs shrink-0`}>
+                            {ws.id === 'ws-core' ? 'c' : ws.iconLetter}
                           </div>
                           <div className="flex flex-col overflow-hidden">
-                            <span className="truncate text-xs">{ws.name}</span>
-                            <span className="text-[10px] opacity-75 truncate">{ws.subtitle}</span>
+                            <span className="truncate text-xs font-semibold">{ws.name}</span>
+                            <span className="text-[10px] text-slate-400 truncate">{ws.subtitle}</span>
                           </div>
                         </div>
 
-                        <div className="shrink-0 flex items-center gap-1 pl-1">
+                        <div className="shrink-0 flex items-center gap-1.5 pl-2">
                           {!ws.isCowork ? (
-                            <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono text-[9px]">
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px]">
                               Solo
                             </span>
                           ) : (
-                            <span className="px-1.5 py-0.2 rounded bg-primary/20 text-primary font-mono text-[9px]">
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[10px]">
                               Cowork
                             </span>
                           )}
-                          {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-primary ml-1"></span>}
+                          {isSelected && <span className="w-2 h-2 rounded-full bg-indigo-400 ml-1"></span>}
                         </div>
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="pt-1 mt-1 border-t border-outline-variant/20">
+                <div className="pt-1.5 mt-1 border-t border-white/10">
                   <button
                     type="button"
                     onClick={() => {
                       setShowNewWorkspaceModal(true);
                       setShowWorkspaceMenu(false);
                     }}
-                    className="w-full p-2 rounded-lg text-primary hover:bg-primary-container/20 font-medium text-xs flex items-center gap-2 transition-colors"
+                    className="w-full p-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 font-semibold text-xs flex items-center justify-center gap-2 transition-colors border border-indigo-500/30"
                   >
-                    <span className="material-symbols-outlined text-[16px]">add_circle</span>
+                    <span className="material-symbols-outlined text-[18px]">add_circle</span>
                     <span>Crear nueva zona de trabajo</span>
                   </button>
                 </div>
@@ -470,108 +485,219 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </aside>
 
-      {/* Modal para Crear Nueva Zona de Trabajo */}
-      {showNewWorkspaceModal && (
-        <div className="fixed inset-0 z-50 bg-surface-container-lowest/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-surface-container-low rounded-xl p-space-lg shadow-2xl border border-outline-variant/30 flex flex-col gap-space-md animate-fade-in">
-            <div className="flex items-center justify-between pb-2 border-b border-outline-variant/20">
-              <div className="flex items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center font-bold">
-                  +
-                </span>
-                <h3 className="font-headline-md text-title-md text-on-surface font-semibold">
-                  Crear Nueva Zona de Trabajo
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowNewWorkspaceModal(false)}
-                className="text-outline hover:text-on-surface p-1 rounded"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateWorkspaceSubmit} className="space-y-space-md">
-              <div className="space-y-1">
-                <label className="font-label-sm text-label-sm uppercase text-outline">Nombre de la Zona</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="ej. Arquitectura & Research"
-                  value={newWsName}
-                  onChange={(e) => setNewWsName(e.target.value)}
-                  className="w-full bg-surface-container-lowest text-on-surface px-space-md py-2 rounded-lg border border-outline-variant/30 focus:border-primary outline-none font-body-md text-body-md"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-label-sm text-label-sm uppercase text-outline">Subtítulo o Propósito</label>
-                <input
-                  type="text"
-                  placeholder="ej. Investigación aislada sin colaboradores"
-                  value={newWsSubtitle}
-                  onChange={(e) => setNewWsSubtitle(e.target.value)}
-                  className="w-full bg-surface-container-lowest text-on-surface px-space-md py-2 rounded-lg border border-outline-variant/30 focus:border-primary outline-none font-body-md text-body-md"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-label-sm text-label-sm uppercase text-outline">Tipo de Zona</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setNewWsIsCowork(false)}
-                    className={`p-2.5 rounded-lg border text-left flex flex-col gap-1 transition-all ${
-                      !newWsIsCowork
-                        ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300 font-semibold shadow-sm'
-                        : 'border-outline-variant/20 bg-surface-container text-on-surface-variant'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-[16px]">person</span>
-                      <span className="text-xs">Espacio Personal</span>
-                    </div>
-                    <span className="text-[10px] opacity-75">Modo Solo (No Cowork)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setNewWsIsCowork(true)}
-                    className={`p-2.5 rounded-lg border text-left flex flex-col gap-1 transition-all ${
-                      newWsIsCowork
-                        ? 'border-primary/50 bg-primary-container/20 text-primary font-semibold shadow-sm'
-                        : 'border-outline-variant/20 bg-surface-container text-on-surface-variant'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-[16px]">groups</span>
-                      <span className="text-xs">Zona Cowork</span>
-                    </div>
-                    <span className="text-[10px] opacity-75">Colaborativo multiusuario</span>
-                  </button>
+      {/* Ventana Flotante para Cambiar Zona de Trabajo cuando el Sidebar está colapsado (Portal al body para evitar recorte por transform/overflow) */}
+      {showWorkspaceMenu && effectiveCollapsed && typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] bg-[#060a14]/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150"
+            onClick={() => setShowWorkspaceMenu(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="collapsed-workspace-modal-title"
+              className="w-full max-w-md bg-[#131b2e] rounded-2xl shadow-[0_24px_70px_rgba(0,0,0,0.85)] border border-white/15 p-4 sm:p-5 flex flex-col gap-3.5 animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-white/10 gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0">
+                    <span className="material-symbols-outlined text-[18px]">hub</span>
+                  </div>
+                  <div className="min-w-0">
+                    <h3
+                      id="collapsed-workspace-modal-title"
+                      className="font-semibold text-white text-sm truncate"
+                    >
+                      Cambiar Zona de Trabajo
+                    </h3>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      Selecciona un espacio o crea uno nuevo
+                    </p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowWorkspaceMenu(false)}
+                  className="min-h-[36px] min-w-[36px] text-slate-400 hover:text-white hover:bg-white/[0.06] rounded-xl flex items-center justify-center transition-colors shrink-0"
+                  aria-label="Cerrar selector de zona de trabajo"
+                >
+                  <span className="material-symbols-outlined text-[19px]">close</span>
+                </button>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="space-y-1.5 max-h-[55vh] overflow-y-auto pr-0.5">
+                {workspaces.map((ws) => {
+                  const isSelected = ws.id === currentWorkspace.id;
+                  return (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      onClick={() => {
+                        if (onSelectWorkspace) onSelectWorkspace(ws);
+                        setShowWorkspaceMenu(false);
+                      }}
+                      className={`w-full p-3 rounded-xl text-left transition-all flex items-center justify-between gap-3 ${
+                        isSelected
+                          ? 'bg-indigo-500/20 text-indigo-100 font-semibold border border-indigo-400/45 shadow-sm'
+                          : 'bg-[#0a0e17] text-slate-200 hover:bg-[#1a233a] border border-white/[0.06]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className={`w-8 h-8 rounded-lg ${ws.iconBg} flex items-center justify-center font-bold text-xs shrink-0`}>
+                          {ws.id === 'ws-core' ? 'c' : ws.iconLetter}
+                        </div>
+                        <div className="flex flex-col min-w-0">
+                          <span className="truncate text-xs sm:text-sm font-semibold text-white">{ws.name}</span>
+                          <span className="text-[11px] text-slate-400 truncate">{ws.subtitle}</span>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 flex items-center gap-2">
+                        {!ws.isCowork ? (
+                          <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[10px]">
+                            Solo
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono text-[10px]">
+                            Cowork
+                          </span>
+                        )}
+                        {isSelected && <span className="w-2 h-2 rounded-full bg-indigo-400"></span>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNewWorkspaceModal(true);
+                    setShowWorkspaceMenu(false);
+                  }}
+                  className="w-full min-h-[40px] p-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 font-semibold text-xs flex items-center justify-center gap-2 transition-colors border border-indigo-500/30"
+                >
+                  <span className="material-symbols-outlined text-[18px]">add_circle</span>
+                  <span>Crear nueva zona de trabajo</span>
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Modal para Crear Nueva Zona de Trabajo (Portal al body para funcionar también con sidebar colapsado) */}
+      {showNewWorkspaceModal && typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] bg-surface-container-lowest/80 backdrop-blur-sm flex items-center justify-center p-4"
+            onClick={() => setShowNewWorkspaceModal(false)}
+          >
+            <div
+              className="w-full max-w-md bg-surface-container-low rounded-xl p-space-lg shadow-2xl border border-outline-variant/30 flex flex-col gap-space-md animate-fade-in"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-outline-variant/20">
+                <div className="flex items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center font-bold">
+                    +
+                  </span>
+                  <h3 className="font-headline-md text-title-md text-on-surface font-semibold">
+                    Crear Nueva Zona de Trabajo
+                  </h3>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowNewWorkspaceModal(false)}
-                  className="px-space-md py-2 rounded-lg bg-surface-container-high text-on-surface hover:bg-surface-container-highest font-label-md text-label-md"
+                  className="text-outline hover:text-on-surface p-1 rounded"
                 >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-space-md py-2 rounded-lg bg-primary text-on-primary font-label-md text-label-md font-semibold hover:bg-primary-fixed hover:text-on-primary-fixed shadow-md"
-                >
-                  Crear Zona
+                  <span className="material-symbols-outlined text-[20px]">close</span>
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+
+              <form onSubmit={handleCreateWorkspaceSubmit} className="space-y-space-md">
+                <div className="space-y-1">
+                  <label className="font-label-sm text-label-sm uppercase text-outline">Nombre de la Zona</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="ej. Arquitectura & Research"
+                    value={newWsName}
+                    onChange={(e) => setNewWsName(e.target.value)}
+                    className="w-full bg-surface-container-lowest text-on-surface px-space-md py-2 rounded-lg border border-outline-variant/30 focus:border-primary outline-none font-body-md text-body-md"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-label-sm text-label-sm uppercase text-outline">Subtítulo o Propósito</label>
+                  <input
+                    type="text"
+                    placeholder="ej. Investigación aislada sin colaboradores"
+                    value={newWsSubtitle}
+                    onChange={(e) => setNewWsSubtitle(e.target.value)}
+                    className="w-full bg-surface-container-lowest text-on-surface px-space-md py-2 rounded-lg border border-outline-variant/30 focus:border-primary outline-none font-body-md text-body-md"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-label-sm text-label-sm uppercase text-outline">Tipo de Zona</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNewWsIsCowork(false)}
+                      className={`p-2.5 rounded-lg border text-left flex flex-col gap-1 transition-all ${
+                        !newWsIsCowork
+                          ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300 font-semibold shadow-sm'
+                          : 'border-outline-variant/20 bg-surface-container text-on-surface-variant'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-[16px]">person</span>
+                        <span className="text-xs">Espacio Personal</span>
+                      </div>
+                      <span className="text-[10px] opacity-75">Modo Solo (No Cowork)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setNewWsIsCowork(true)}
+                      className={`p-2.5 rounded-lg border text-left flex flex-col gap-1 transition-all ${
+                        newWsIsCowork
+                          ? 'border-primary/50 bg-primary-container/20 text-primary font-semibold shadow-sm'
+                          : 'border-outline-variant/20 bg-surface-container text-on-surface-variant'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span className="material-symbols-outlined text-[16px]">groups</span>
+                        <span className="text-xs">Zona Cowork</span>
+                      </div>
+                      <span className="text-[10px] opacity-75">Colaborativo multiusuario</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewWorkspaceModal(false)}
+                    className="px-space-md py-2 rounded-lg bg-surface-container-high text-on-surface hover:bg-surface-container-highest font-label-md text-label-md"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-space-md py-2 rounded-lg bg-primary text-on-primary font-label-md text-label-md font-semibold hover:bg-primary-fixed hover:text-on-primary-fixed shadow-md"
+                  >
+                    Crear Zona
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 };
