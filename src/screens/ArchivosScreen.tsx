@@ -1,5 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ScreenId, KanbanTask, TaskAttachment } from '../types';
+import {
+  Avatar,
+  Badge,
+  BadgeVariant,
+  Button,
+  EmptyState,
+  Input,
+  Modal,
+  Select,
+} from '../components/ui';
+import { useToast } from '../contexts/ToastContext';
 
 interface ArchivosScreenProps {
   onNavigate: (screen: ScreenId) => void;
@@ -80,11 +91,11 @@ const SAMPLE_CODE_PREVIEWS: Record<string, string> = {
   "status": "confirmed",
   "summary": "Review Arquitectura CRDT + Push Sync",
   "start": {
-    "dateTime": "2024-10-24T11:00:00-05:00",
+    "dateTime": "2026-05-14T11:00:00-05:00",
     "timeZone": "America/Bogota"
   },
   "end": {
-    "dateTime": "2024-10-24T12:00:00-05:00",
+    "dateTime": "2026-05-14T12:00:00-05:00",
     "timeZone": "America/Bogota"
   },
   "conferenceData": {
@@ -170,11 +181,11 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
   tasks,
   onAddAttachment,
 }) => {
+  const { showToast } = useToast();
   const [selectedType, setSelectedType] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'name' | 'size'>('newest');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [searchQuery, setSearchQuery] = useState('');
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [previewAttachment, setPreviewAttachment] =
     useState<EnrichedAttachment | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -192,30 +203,6 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => {
-      setToastMsg((prev) => (prev === msg ? null : prev));
-    }, 3000);
-  };
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPreviewAttachment(null);
-        setShowUploadModal(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  useEffect(() => {
-    if (!uploadTaskId && tasks.length > 0) {
-      setUploadTaskId(tasks[0].id);
-    }
-  }, [tasks, uploadTaskId]);
 
   // Collect all attachments from tasks
   const allAttachments = useMemo<EnrichedAttachment[]>(() => {
@@ -254,7 +241,6 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
     return counts;
   }, [allAttachments]);
 
-  // Filter attachments
   const filteredAttachments = useMemo(() => {
     return allAttachments.filter((att) => {
       if (selectedType !== 'all' && att.type !== selectedType) return false;
@@ -270,7 +256,6 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
     });
   }, [allAttachments, selectedType, searchQuery]);
 
-  // Sort attachments
   const sortedAttachments = useMemo(() => {
     return [...filteredAttachments].sort((a, b) => {
       if (sortBy === 'name') {
@@ -286,50 +271,62 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
     });
   }, [filteredAttachments, sortBy]);
 
-  const getAttachmentMeta = (type: TaskAttachment['type']) => {
+  const getAttachmentMeta = (type: TaskAttachment['type']): {
+    icon: string;
+    label: string;
+    color: string;
+    accentText: string;
+    badgeVariant: BadgeVariant;
+  } => {
     switch (type) {
       case 'pdf':
         return {
           icon: 'picture_as_pdf',
           label: 'PDF',
-          color: 'text-rose-400 bg-rose-500/15 border-rose-500/30',
-          accentText: 'text-rose-300',
+          color: 'text-danger bg-danger-container border-danger/30',
+          accentText: 'text-danger',
+          badgeVariant: 'danger',
         };
       case 'image':
         return {
           icon: 'image',
           label: 'Imagen',
-          color: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30',
-          accentText: 'text-emerald-300',
+          color: 'text-success bg-success-container border-success/30',
+          accentText: 'text-success',
+          badgeVariant: 'success',
         };
       case 'figma':
         return {
           icon: 'design_services',
           label: 'Figma',
-          color: 'text-purple-400 bg-purple-500/15 border-purple-500/30',
-          accentText: 'text-purple-300',
+          color: 'text-primary bg-primary-container/60 border-primary/35',
+          accentText: 'text-primary',
+          badgeVariant: 'primary',
         };
       case 'code':
         return {
           icon: 'code',
           label: 'Código',
-          color: 'text-indigo-400 bg-indigo-500/15 border-indigo-500/30',
-          accentText: 'text-indigo-300',
+          color: 'text-info bg-info-container border-info/30',
+          accentText: 'text-info',
+          badgeVariant: 'info',
         };
       case 'archive':
         return {
           icon: 'folder_zip',
           label: 'Archivo',
-          color: 'text-amber-400 bg-amber-500/15 border-amber-500/30',
-          accentText: 'text-amber-300',
+          color: 'text-warning bg-warning-container border-warning/30',
+          accentText: 'text-warning',
+          badgeVariant: 'warning',
         };
       case 'doc':
       default:
         return {
           icon: 'description',
           label: 'Documento',
-          color: 'text-sky-400 bg-sky-500/15 border-sky-500/30',
-          accentText: 'text-sky-300',
+          color: 'text-info bg-info-container border-info/30',
+          accentText: 'text-info',
+          badgeVariant: 'info',
         };
     }
   };
@@ -368,7 +365,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
     } catch {
       // Fallback to toast notification if download blocked
     }
-    showToast(`Descargando "${att.name}"...`);
+    showToast(`Descargando "${att.name}"...`, 'info');
   };
 
   const handleFilePicked = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -424,7 +421,8 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
       setUploadError('Selecciona un archivo o ingresa un nombre válido.');
       return;
     }
-    if (!uploadTaskId) {
+    const targetTaskId = uploadTaskId || tasks[0]?.id;
+    if (!targetTaskId) {
       setUploadError('Selecciona una tarea NEX-... asociada.');
       return;
     }
@@ -439,12 +437,13 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
       uploadedAt: 'Justo ahora',
     };
 
-    onAddAttachment?.(uploadTaskId, newAtt);
-    const linkedTask = tasks.find((t) => t.id === uploadTaskId);
+    onAddAttachment?.(targetTaskId, newAtt);
+    const linkedTask = tasks.find((t) => t.id === targetTaskId);
     setShowUploadModal(false);
     resetUploadModal();
     showToast(
-      `Archivo "${cleanName}" añadido a ${linkedTask?.code || 'la tarea'}`
+      `Archivo "${cleanName}" añadido a ${linkedTask?.code || 'la tarea'}`,
+      'success'
     );
   };
 
@@ -452,7 +451,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
     if (att.type === 'image') {
       if (att.url) {
         return (
-          <div className="rounded-xl overflow-hidden border border-white/10 bg-[#070b15] flex items-center justify-center max-h-[340px]">
+          <div className="rounded-xl overflow-hidden border border-outline-variant/40 bg-surface-container-lowest flex items-center justify-center max-h-[340px]">
             <img
               src={att.url}
               alt={att.name}
@@ -465,7 +464,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
 
       if (att.name.includes('palette')) {
         return (
-          <div className="rounded-xl border border-white/10 bg-[#070b15] p-5 space-y-4">
+          <div className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 space-y-4">
             <div className="flex items-center justify-between text-xs text-outline">
               <span>Muestra cromática · Deep Focus WCAG AAA</span>
               <span className="font-mono tabular-nums">14.2:1 contraste</span>
@@ -479,14 +478,14 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
               ].map((sw) => (
                 <div
                   key={sw.name}
-                  className="rounded-lg border border-white/10 overflow-hidden bg-surface-container-low"
+                  className="rounded-lg border border-outline-variant/40 overflow-hidden bg-surface-container-low"
                 >
                   <div className="h-14" style={{ backgroundColor: sw.hex }} />
                   <div className="p-2">
                     <div className="text-[11px] font-semibold text-on-surface truncate">
                       {sw.name}
                     </div>
-                    <div className="text-[10px] font-mono text-outline">
+                    <div className="text-[11px] font-mono text-outline">
                       {sw.hex}
                     </div>
                   </div>
@@ -497,9 +496,8 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
         );
       }
 
-      // Clean vector architecture / topology preview for workspace diagrams
       return (
-        <div className="rounded-xl border border-white/10 bg-[#070b15] p-5 flex flex-col items-center justify-center gap-3">
+        <div className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 flex flex-col items-center justify-center gap-3">
           <svg
             viewBox="0 0 460 180"
             className="w-full max-w-md h-auto"
@@ -512,32 +510,32 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                 height="20"
                 patternUnits="userSpaceOnUse"
               >
-                <circle cx="2" cy="2" r="1" fill="rgba(148,163,184,0.22)" />
+                <circle cx="2" cy="2" r="1" fill="var(--nx-outline)" fillOpacity="0.28" />
               </pattern>
             </defs>
             <rect width="460" height="180" rx="12" fill="url(#preview-grid)" />
             <path
               d="M 120 90 C 175 90, 175 48, 225 48"
-              stroke="#8083ff"
+              stroke="var(--nx-primary)"
               strokeWidth="2"
               fill="none"
               strokeDasharray="5 4"
             />
             <path
               d="M 120 90 C 175 90, 175 132, 225 132"
-              stroke="#4edea3"
+              stroke="var(--nx-tertiary)"
               strokeWidth="2"
               fill="none"
             />
             <path
               d="M 335 48 C 365 48, 365 90, 385 90"
-              stroke="#8083ff"
+              stroke="var(--nx-primary)"
               strokeWidth="2"
               fill="none"
             />
             <path
               d="M 335 132 C 365 132, 365 90, 385 90"
-              stroke="#4edea3"
+              stroke="var(--nx-tertiary)"
               strokeWidth="2"
               fill="none"
             />
@@ -547,14 +545,15 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
               width="96"
               height="48"
               rx="10"
-              fill="#171f33"
-              stroke="rgba(128,131,255,0.55)"
+              fill="var(--nx-surface-container-high)"
+              stroke="var(--nx-primary)"
+              strokeOpacity="0.6"
             />
             <text
               x="72"
               y="94"
               textAnchor="middle"
-              fill="#dae2fd"
+              fill="var(--nx-on-surface)"
               fontSize="11"
               fontWeight="600"
             >
@@ -566,14 +565,15 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
               width="110"
               height="44"
               rx="10"
-              fill="#171f33"
-              stroke="rgba(128,131,255,0.4)"
+              fill="var(--nx-surface-container-high)"
+              stroke="var(--nx-primary)"
+              strokeOpacity="0.45"
             />
             <text
               x="280"
               y="52"
               textAnchor="middle"
-              fill="#c0c1ff"
+              fill="var(--nx-primary)"
               fontSize="11"
               fontWeight="600"
             >
@@ -585,14 +585,15 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
               width="110"
               height="44"
               rx="10"
-              fill="#171f33"
-              stroke="rgba(78,222,163,0.45)"
+              fill="var(--nx-surface-container-high)"
+              stroke="var(--nx-tertiary)"
+              strokeOpacity="0.5"
             />
             <text
               x="280"
               y="136"
               textAnchor="middle"
-              fill="#4edea3"
+              fill="var(--nx-tertiary)"
               fontSize="11"
               fontWeight="600"
             >
@@ -604,15 +605,15 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
               width="58"
               height="48"
               rx="10"
-              fill="#131b2e"
-              stroke="rgba(255,255,255,0.2)"
+              fill="var(--nx-surface-container-low)"
+              stroke="var(--nx-outline-variant)"
             />
             <text
               x="414"
               y="94"
               textAnchor="middle"
-              fill="#dae2fd"
-              fontSize="10"
+              fill="var(--nx-on-surface)"
+              fontSize="11"
               fontWeight="600"
             >
               Edge
@@ -629,33 +630,31 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
       const code = getCodeContentForAttachment(att);
       const lines = code.split('\n');
       return (
-        <div className="rounded-xl border border-white/10 bg-[#060b16] overflow-hidden">
-          <div className="px-3.5 py-2 border-b border-white/10 bg-white/[0.03] flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] text-indigo-300 font-semibold">
+        <div className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest overflow-hidden">
+          <div className="px-3.5 py-2 border-b border-outline-variant/30 bg-surface-container flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] text-primary font-semibold">
               {getExtension(att.name)} · {lines.length} líneas
             </span>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={copiedCode ? 'check' : 'content_copy'}
               onClick={() => {
                 navigator.clipboard?.writeText(code).catch(() => {});
                 setCopiedCode(true);
                 setTimeout(() => setCopiedCode(false), 1800);
               }}
-              className="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-on-surface flex items-center gap-1 transition-colors"
             >
-              <span className="material-symbols-outlined text-[14px] text-tertiary">
-                {copiedCode ? 'check' : 'content_copy'}
-              </span>
-              <span>{copiedCode ? 'Copiado' : 'Copiar código'}</span>
-            </button>
+              {copiedCode ? 'Copiado' : 'Copiar código'}
+            </Button>
           </div>
           <div className="max-h-[280px] overflow-auto p-3 font-mono text-xs leading-relaxed">
             {lines.map((line, idx) => (
               <div key={idx} className="flex gap-3">
-                <span className="w-7 text-right text-outline/50 select-none shrink-0 tabular-nums">
+                <span className="w-7 text-right text-outline/60 select-none shrink-0 tabular-nums">
                   {idx + 1}
                 </span>
-                <span className="text-slate-200 whitespace-pre">{line || ' '}</span>
+                <span className="text-on-surface whitespace-pre">{line || ' '}</span>
               </div>
             ))}
           </div>
@@ -665,10 +664,10 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
 
     if (att.type === 'figma') {
       return (
-        <div className="rounded-xl border border-white/10 bg-[#080d1a] p-5 space-y-3">
+        <div className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 space-y-3">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-purple-300 font-semibold flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px]">
+            <span className="text-primary font-semibold flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 design_services
               </span>
               Mesa de trabajo Figma
@@ -681,13 +680,13 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
             {['Desktop 1440', 'Tablet 768', 'Mobile 390'].map((frame) => (
               <div
                 key={frame}
-                className="rounded-lg border border-purple-400/20 bg-purple-500/[0.06] p-3 flex flex-col gap-2"
+                className="rounded-lg border border-primary/25 bg-primary-container/20 p-3 flex flex-col gap-2"
               >
-                <span className="text-[10px] font-mono text-purple-300 truncate">
+                <span className="text-[11px] font-mono text-primary truncate">
                   # {frame}
                 </span>
-                <div className="h-2 w-3/4 rounded bg-white/15" />
-                <div className="h-8 rounded bg-white/[0.07] border border-white/10" />
+                <div className="h-2 w-3/4 rounded bg-outline-variant/40" />
+                <div className="h-8 rounded bg-surface-container border border-outline-variant/30" />
               </div>
             ))}
           </div>
@@ -695,16 +694,15 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
       );
     }
 
-    // PDF / Doc / Archive technical sheet
     return (
-      <div className="rounded-xl border border-white/10 bg-[#080d1a] p-5 space-y-3">
+      <div className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-5 space-y-3">
         <div className="flex items-center gap-3">
           <div
             className={`w-11 h-11 rounded-xl flex items-center justify-center border shrink-0 ${
               getAttachmentMeta(att.type).color
             }`}
           >
-            <span className="material-symbols-outlined text-[24px]">
+            <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
               {getAttachmentMeta(att.type).icon}
             </span>
           </div>
@@ -717,10 +715,10 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
             </div>
           </div>
         </div>
-        <div className="space-y-2 pt-2 border-t border-white/10">
-          <div className="h-2.5 w-11/12 rounded bg-white/10" />
-          <div className="h-2.5 w-4/5 rounded bg-white/[0.07]" />
-          <div className="h-2.5 w-9/12 rounded bg-white/[0.07]" />
+        <div className="space-y-2 pt-2 border-t border-outline-variant/25">
+          <div className="h-2.5 w-11/12 rounded bg-surface-container-high" />
+          <div className="h-2.5 w-4/5 rounded bg-surface-container" />
+          <div className="h-2.5 w-9/12 rounded bg-surface-container" />
         </div>
       </div>
     );
@@ -728,72 +726,60 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
 
   return (
     <div className="flex flex-col w-full pb-28">
-      {/* Toast Notification */}
-      {toastMsg && (
-        <div className="fixed top-20 right-4 sm:right-8 z-50 px-4 py-2.5 rounded-xl bg-surface-container-high text-on-surface shadow-2xl flex items-center gap-2 border border-primary/40 animate-fade-in font-label-md text-label-md max-w-[calc(100vw-2rem)]">
-          <span className="material-symbols-outlined text-[18px] text-tertiary shrink-0">
-            check_circle
-          </span>
-          <span className="truncate">{toastMsg}</span>
-        </div>
-      )}
-
       {/* Header Context Bar */}
-      <div className="px-4 sm:px-space-lg py-4 bg-surface-container-low flex flex-col md:flex-row md:items-center justify-between gap-3.5 shadow-sm border-b border-white/10">
+      <div className="px-4 sm:px-space-lg py-4 bg-surface-container-low flex flex-col md:flex-row md:items-center justify-between gap-3.5 shadow-sm border-b border-outline-variant/25">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-primary-container/25 border border-primary/25 text-primary flex items-center justify-center shadow-sm shrink-0">
-            <span className="material-symbols-outlined text-[22px]">
+          <div className="w-10 h-10 rounded-xl bg-primary-container/50 border border-primary/25 text-primary flex items-center justify-center shadow-sm shrink-0">
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
               folder_open
             </span>
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-headline-md text-title-lg sm:text-headline-md text-on-surface font-semibold tracking-tight">
+              <h1 className="nx-h2 text-on-surface font-semibold tracking-tight">
                 Repositorio de Archivos Adjuntos
               </h1>
-              <span className="text-xs font-mono tabular-nums text-primary bg-primary/10 border border-primary/25 px-2 py-0.5 rounded-md whitespace-nowrap shrink-0">
-                {allAttachments.length} archivos
-              </span>
+              <Badge variant="primary">
+                <span className="font-mono tabular-nums">
+                  {allAttachments.length} archivos
+                </span>
+              </Badge>
             </div>
-            <p className="text-xs text-outline mt-0.5">
+            <p className="nx-caption text-outline mt-0.5">
               Recursos sincronizados en vivo desde las tarjetas del Tablero Kanban
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="view_kanban"
             onClick={() => onNavigate('kanban')}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-semibold flex items-center gap-1.5 border border-white/10 transition-colors whitespace-nowrap shrink-0"
           >
-            <span className="material-symbols-outlined text-[16px]">
-              view_kanban
-            </span>
-            <span>Ir al Tablero Kanban</span>
-          </button>
+            Ir al Tablero Kanban
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
+            icon="upload_file"
             onClick={() => {
               resetUploadModal();
               setShowUploadModal(true);
             }}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary-container hover:text-on-primary text-xs font-semibold flex items-center gap-1.5 shadow-[0_0_16px_rgba(128,131,255,0.3)] transition-all whitespace-nowrap shrink-0 active:scale-[0.98]"
           >
-            <span className="material-symbols-outlined text-[17px]">
-              upload_file
-            </span>
-            <span>Subir archivo</span>
-          </button>
+            Subir archivo
+          </Button>
         </div>
       </div>
 
       {/* Main Workspace Container */}
       <div className="p-4 sm:p-space-lg max-w-7xl mx-auto w-full space-y-5">
         {/* Control, Filter & Search Bar */}
-        <div className="bg-surface-container-low/95 rounded-2xl p-3 sm:p-4 shadow-md border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Type Filter Row (horizontally scrollable on narrow screens) */}
+        <div className="bg-surface-container-low rounded-2xl p-3 sm:p-4 shadow-sm border border-outline-variant/30 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Type Filter Row */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
             {[
               { id: 'all', label: 'Todos' },
@@ -808,18 +794,18 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setSelectedType(tab.id)}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 border ${
+                  className={`min-h-[44px] sm:min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 border cursor-pointer ${
                     isActive
-                      ? 'bg-primary-container text-on-primary-container border-primary/40 shadow-sm'
-                      : 'bg-white/[0.03] text-outline hover:text-on-surface hover:bg-white/[0.07] border-white/10'
+                      ? 'bg-primary text-on-primary border-primary/40 shadow-sm'
+                      : 'bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high border-outline-variant/30'
                   }`}
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`font-mono text-[10px] tabular-nums px-1.5 py-0.2 rounded ${
+                    className={`font-mono text-[11px] tabular-nums px-1.5 py-0.5 rounded ${
                       isActive
-                        ? 'bg-black/20 text-on-primary-container'
-                        : 'bg-white/[0.06] text-outline'
+                        ? 'bg-on-primary/15 text-on-primary'
+                        : 'bg-surface-container-high text-outline'
                     }`}
                   >
                     {typeCounts[tab.id] ?? 0}
@@ -831,68 +817,62 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
 
           {/* Search + Sort + Grid/List Toggle */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
-            <div className="relative flex items-center flex-1 sm:w-56 lg:w-60">
-              <span className="material-symbols-outlined absolute left-3 text-outline text-[17px] pointer-events-none">
-                search
-              </span>
-              <input
-                type="text"
+            <div className="flex-1 sm:w-56 lg:w-60">
+              <Input
+                aria-label="Buscar archivo o tarea"
                 placeholder="Buscar archivo o tarea..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full min-h-[40px] bg-[#070c19] text-on-surface placeholder:text-outline text-xs pl-9 pr-8 py-2 rounded-xl outline-none border border-white/10 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 transition-all"
+                leftIcon="search"
+                rightSlot={
+                  searchQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="text-outline hover:text-on-surface p-1.5 min-w-[32px] min-h-[32px] flex items-center justify-center cursor-pointer"
+                      aria-label="Limpiar búsqueda"
+                    >
+                      <span className="material-symbols-outlined text-[15px]">
+                        close
+                      </span>
+                    </button>
+                  ) : undefined
+                }
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 text-outline hover:text-on-surface p-1"
-                  aria-label="Limpiar búsqueda"
-                >
-                  <span className="material-symbols-outlined text-[15px]">
-                    close
-                  </span>
-                </button>
-              )}
             </div>
 
             <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0">
-              {/* Sort Selector */}
-              <div className="relative flex-1 sm:flex-none">
-                <select
+              <div className="flex-1 sm:w-40">
+                <Select
                   aria-label="Ordenar archivos"
                   value={sortBy}
                   onChange={(e) =>
                     setSortBy(e.target.value as 'newest' | 'name' | 'size')
                   }
-                  className="w-full sm:w-auto min-h-[40px] appearance-none bg-[#070c19] hover:bg-[#0d152a] text-on-surface text-xs font-medium pl-3 pr-8 py-2 rounded-xl border border-white/10 outline-none focus:border-primary/60 cursor-pointer"
-                >
-                  <option value="newest">Más recientes</option>
-                  <option value="name">Nombre A-Z</option>
-                  <option value="size">Tamaño</option>
-                </select>
-                <span className="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none">
-                  expand_more
-                </span>
+                  options={[
+                    { value: 'newest', label: 'Más recientes' },
+                    { value: 'name', label: 'Nombre A-Z' },
+                    { value: 'size', label: 'Tamaño' },
+                  ]}
+                />
               </div>
 
-              {/* View Mode Switcher: Cuadrícula / Lista */}
               <div
-                className="flex items-center p-1 rounded-xl bg-[#070c19] border border-white/10 shrink-0"
+                className="flex items-center p-1 rounded-xl bg-surface-container-lowest border border-outline-variant/40 shrink-0"
                 role="group"
                 aria-label="Cambiar vista de archivos"
               >
                 <button
                   type="button"
                   onClick={() => setViewMode('grid')}
-                  className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[40px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     viewMode === 'grid'
                       ? 'bg-surface-container-high text-primary shadow-sm'
                       : 'text-outline hover:text-on-surface'
                   }`}
                   title="Vista en cuadrícula"
                 >
-                  <span className="material-symbols-outlined text-[16px]">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     grid_view
                   </span>
                   <span className="hidden sm:inline">Cuadrícula</span>
@@ -900,14 +880,14 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewMode('list')}
-                  className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[40px] sm:min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     viewMode === 'list'
                       ? 'bg-surface-container-high text-primary shadow-sm'
                       : 'text-outline hover:text-on-surface'
                   }`}
                   title="Vista en lista"
                 >
-                  <span className="material-symbols-outlined text-[16px]">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     view_list
                   </span>
                   <span className="hidden sm:inline">Lista</span>
@@ -919,43 +899,41 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
 
         {/* Empty State vs Grid / List */}
         {sortedAttachments.length === 0 ? (
-          <div className="p-10 sm:p-16 text-center rounded-2xl border border-dashed border-white/15 bg-surface-container-low space-y-3">
-            <span className="material-symbols-outlined text-outline text-[44px]">
-              folder_off
-            </span>
-            <h3 className="font-headline-md text-title-md text-on-surface font-semibold">
-              No se encontraron archivos
-            </h3>
-            <p className="text-xs text-outline max-w-md mx-auto">
-              No hay archivos adjuntos que coincidan con los filtros actuales. Puedes subir un archivo nuevo o limpiar la búsqueda.
-            </p>
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-              {(selectedType !== 'all' || searchQuery.trim()) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedType('all');
-                    setSearchQuery('');
-                  }}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-on-surface text-xs font-semibold border border-white/10"
-                >
-                  Limpiar filtros
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  resetUploadModal();
-                  setShowUploadModal(true);
-                }}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary-container hover:text-on-primary text-xs font-semibold"
-              >
-                + Subir archivo
-              </button>
-            </div>
-          </div>
+          <EmptyState
+            illustration={
+              selectedType !== 'all' || searchQuery.trim() ? 'search' : 'files'
+            }
+            title={
+              selectedType !== 'all' || searchQuery.trim()
+                ? 'Sin archivos que coincidan'
+                : 'Repositorio de archivos vacío'
+            }
+            description={
+              selectedType !== 'all' || searchQuery.trim()
+                ? 'No hay archivos adjuntos que coincidan con tu búsqueda o filtro actual.'
+                : 'Sube especificaciones, mockups o archivos de código y vincúlalos a una tarjeta Kanban.'
+            }
+            actionLabel={
+              selectedType !== 'all' || searchQuery.trim()
+                ? 'Limpiar filtros'
+                : 'Subir primer archivo'
+            }
+            actionIcon={
+              selectedType !== 'all' || searchQuery.trim()
+                ? 'filter_alt_off'
+                : 'upload_file'
+            }
+            onAction={() => {
+              if (selectedType !== 'all' || searchQuery.trim()) {
+                setSelectedType('all');
+                setSearchQuery('');
+              } else {
+                resetUploadModal();
+                setShowUploadModal(true);
+              }
+            }}
+          />
         ) : viewMode === 'grid' ? (
-          /* ================= GRID VIEW ================= */
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {sortedAttachments.map((att) => {
               const meta = getAttachmentMeta(att.type);
@@ -964,32 +942,29 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
               return (
                 <article
                   key={att.id}
-                  className="bg-surface-container-low rounded-2xl p-4 shadow-md border border-white/10 hover:border-primary/45 transition-all flex flex-col justify-between gap-4 group"
+                  className="bg-surface-container-low rounded-2xl p-4 shadow-sm border border-outline-variant/30 hover:border-primary/45 transition-all flex flex-col justify-between gap-4 group"
                 >
-                  {/* Top Info: Icon + Name + Metadata */}
                   <div className="flex items-start gap-3 min-w-0">
                     <div
                       className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center border shrink-0 ${meta.color}`}
                     >
-                      <span className="material-symbols-outlined text-[22px] leading-none">
+                      <span className="material-symbols-outlined text-[22px] leading-none" aria-hidden="true">
                         {meta.icon}
                       </span>
                     </div>
 
                     <div className="flex flex-col min-w-0 flex-1">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewAttachment(att)}
-                          className="text-left font-title-md text-sm text-on-surface font-semibold truncate group-hover:text-primary transition-colors cursor-pointer"
-                          title={att.name}
-                        >
-                          {att.name}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewAttachment(att)}
+                        className="text-left text-sm text-on-surface font-semibold truncate group-hover:text-primary transition-colors cursor-pointer min-h-[28px]"
+                        title={att.name}
+                      >
+                        {att.name}
+                      </button>
 
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-outline tabular-nums">
-                        <span className={`font-mono text-[10px] font-semibold ${meta.accentText}`}>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-outline tabular-nums">
+                        <span className={`font-mono text-[11px] font-semibold ${meta.accentText}`}>
                           .{ext}
                         </span>
                         <span aria-hidden="true">·</span>
@@ -1000,12 +975,11 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                     </div>
                   </div>
 
-                  {/* Linked Task Badge + Actions */}
-                  <div className="pt-3 border-t border-white/[0.08] flex flex-col gap-3">
+                  <div className="pt-3 border-t border-outline-variant/25 flex flex-col gap-3">
                     <button
                       type="button"
                       onClick={() => onNavigate('kanban')}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.07] text-left transition-colors min-w-0"
+                      className="w-full min-h-[40px] flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant/25 text-left transition-colors min-w-0 cursor-pointer"
                       title={`Abrir ticket ${att.taskCode} en Kanban`}
                     >
                       <span className="font-mono text-[11px] font-bold text-primary shrink-0">
@@ -1014,33 +988,31 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                       <span className="text-xs text-on-surface-variant truncate flex-1">
                         {att.taskTitle}
                       </span>
-                      <span className="material-symbols-outlined text-[14px] text-outline shrink-0">
+                      <span className="material-symbols-outlined text-[14px] text-outline shrink-0" aria-hidden="true">
                         arrow_outward
                       </span>
                     </button>
 
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon="visibility"
                         onClick={() => setPreviewAttachment(att)}
-                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-on-surface text-xs font-semibold flex items-center justify-center gap-1.5 border border-white/10 transition-colors whitespace-nowrap shrink-0"
+                        className="flex-1"
                       >
-                        <span className="material-symbols-outlined text-[15px] text-primary">
-                          visibility
-                        </span>
-                        <span>Vista previa</span>
-                      </button>
+                        Vista previa
+                      </Button>
 
-                      <button
-                        type="button"
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon="download"
                         onClick={() => handleDownloadAttachment(att)}
-                        className="flex-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-primary-container/15 hover:bg-primary-container text-primary hover:text-on-primary-container text-xs font-semibold flex items-center justify-center gap-1.5 border border-primary/25 transition-colors whitespace-nowrap shrink-0"
+                        className="flex-1"
                       >
-                        <span className="material-symbols-outlined text-[15px]">
-                          download
-                        </span>
-                        <span>Descargar</span>
-                      </button>
+                        Descargar
+                      </Button>
                     </div>
                   </div>
                 </article>
@@ -1048,16 +1020,15 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
             })}
           </div>
         ) : (
-          /* ================= LIST VIEW ================= */
-          <div className="rounded-2xl border border-white/10 bg-surface-container-low overflow-hidden shadow-md">
-            <div className="hidden md:grid md:grid-cols-12 gap-3 px-4 py-2.5 bg-white/[0.025] border-b border-white/10 text-[11px] font-semibold text-outline">
+          <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-low overflow-hidden shadow-sm">
+            <div className="hidden md:grid md:grid-cols-12 gap-3 px-4 py-2.5 bg-surface-container border-b border-outline-variant/25 text-[11px] font-semibold text-outline">
               <div className="col-span-5">Archivo</div>
               <div className="col-span-3">Ticket vinculado</div>
               <div className="col-span-2">Tamaño · Fecha</div>
               <div className="col-span-2 text-right">Acciones</div>
             </div>
 
-            <div className="divide-y divide-white/[0.07]">
+            <div className="divide-y divide-outline-variant/20">
               {sortedAttachments.map((att) => {
                 const meta = getAttachmentMeta(att.type);
                 const ext = getExtension(att.name);
@@ -1065,14 +1036,13 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                 return (
                   <div
                     key={att.id}
-                    className="p-3.5 sm:px-4 sm:py-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center hover:bg-white/[0.025] transition-colors"
+                    className="p-3.5 sm:px-4 sm:py-3 grid grid-cols-1 md:grid-cols-12 gap-3 items-center hover:bg-surface-container/60 transition-colors"
                   >
-                    {/* File */}
                     <div className="md:col-span-5 flex items-center gap-3 min-w-0">
                       <div
                         className={`w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 ${meta.color}`}
                       >
-                        <span className="material-symbols-outlined text-[18px]">
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                           {meta.icon}
                         </span>
                       </div>
@@ -1080,7 +1050,7 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => setPreviewAttachment(att)}
-                          className="text-left text-sm font-semibold text-on-surface hover:text-primary transition-colors truncate block w-full"
+                          className="text-left text-sm font-semibold text-on-surface hover:text-primary transition-colors truncate block w-full cursor-pointer"
                           title={att.name}
                         >
                           {att.name}
@@ -1095,12 +1065,11 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                       </div>
                     </div>
 
-                    {/* Linked Ticket */}
                     <div className="md:col-span-3 flex items-center min-w-0">
                       <button
                         type="button"
                         onClick={() => onNavigate('kanban')}
-                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.07] max-w-full min-w-0 transition-colors"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-lg bg-surface-container hover:bg-surface-container-high border border-outline-variant/25 max-w-full min-w-0 transition-colors cursor-pointer"
                       >
                         <span className="font-mono text-[11px] font-bold text-primary shrink-0">
                           {att.taskCode}
@@ -1111,7 +1080,6 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                       </button>
                     </div>
 
-                    {/* Metadata (desktop) */}
                     <div className="hidden md:flex md:col-span-2 flex-col text-xs tabular-nums min-w-0">
                       <span className="text-on-surface font-medium">{att.size}</span>
                       <span className="text-[11px] text-outline truncate">
@@ -1119,30 +1087,25 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
                       </span>
                     </div>
 
-                    {/* Actions */}
                     <div className="md:col-span-2 flex items-center justify-end gap-2">
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon="visibility"
                         onClick={() => setPreviewAttachment(att)}
-                        className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] text-on-surface text-xs font-medium flex items-center gap-1 border border-white/10 transition-colors whitespace-nowrap shrink-0"
                         title="Vista previa"
                       >
-                        <span className="material-symbols-outlined text-[15px] text-primary">
-                          visibility
-                        </span>
                         <span className="md:hidden lg:inline">Vista previa</span>
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon="download"
                         onClick={() => handleDownloadAttachment(att)}
-                        className="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-primary-container/15 hover:bg-primary-container text-primary hover:text-on-primary-container text-xs font-medium flex items-center gap-1 border border-primary/25 transition-colors whitespace-nowrap shrink-0"
                         title="Descargar archivo"
                       >
-                        <span className="material-symbols-outlined text-[15px]">
-                          download
-                        </span>
                         <span className="md:hidden">Descargar</span>
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 );
@@ -1152,346 +1115,209 @@ export const ArchivosScreen: React.FC<ArchivosScreenProps> = ({
         )}
       </div>
 
-      {/* ================= PREVIEW MODAL ================= */}
-      {previewAttachment && (
-        <div
-          className="fixed inset-0 z-50 bg-[#050914]/80 backdrop-blur-md flex items-center justify-center py-4 animate-fade-in"
-          onClick={() => setPreviewAttachment(null)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="preview-modal-title"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col bg-[#0f1628]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl overflow-hidden"
-          >
-            {/* Header */}
-            <div className="px-4 sm:px-6 py-4 border-b border-white/10 bg-white/[0.02] flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 ${
-                    getAttachmentMeta(previewAttachment.type).color
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[20px]">
-                    {getAttachmentMeta(previewAttachment.type).icon}
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <h2
-                    id="preview-modal-title"
-                    className="text-sm sm:text-base font-semibold text-on-surface truncate"
-                  >
-                    {previewAttachment.name}
-                  </h2>
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-outline tabular-nums mt-0.5">
-                    <span>{getAttachmentMeta(previewAttachment.type).label}</span>
-                    <span>·</span>
-                    <span>{previewAttachment.size}</span>
-                    <span>·</span>
-                    <span>{previewAttachment.uploadedAt}</span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setPreviewAttachment(null)}
-                className="min-h-[40px] min-w-[40px] rounded-xl text-outline hover:text-on-surface hover:bg-white/[0.06] flex items-center justify-center transition-colors shrink-0"
-                aria-label="Cerrar vista previa"
-              >
-                <span className="material-symbols-outlined text-[20px]">
-                  close
-                </span>
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-              {/* Visual Preview Area */}
-              {renderVisualPreview(previewAttachment)}
-
-              {/* Full Metadata Grid */}
-              <div className="rounded-xl border border-white/10 bg-white/[0.02] divide-y divide-white/[0.07] text-xs">
-                <div className="px-4 py-3 flex items-center justify-between gap-3">
-                  <span className="text-outline">Ticket asociado</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPreviewAttachment(null);
-                      onNavigate('kanban');
-                    }}
-                    className="flex items-center gap-1.5 text-primary hover:underline font-medium min-w-0"
-                  >
-                    <span className="font-mono font-bold shrink-0">
-                      {previewAttachment.taskCode}
-                    </span>
-                    <span className="text-on-surface truncate max-w-[200px] sm:max-w-xs">
-                      {previewAttachment.taskTitle}
-                    </span>
-                    <span className="material-symbols-outlined text-[14px] shrink-0">
-                      arrow_outward
-                    </span>
-                  </button>
-                </div>
-
-                <div className="px-4 py-3 flex items-center justify-between gap-3">
-                  <span className="text-outline">Responsable del ticket</span>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-5 h-5 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0"
-                      style={{
-                        backgroundColor: previewAttachment.assigneeColor,
-                      }}
-                    >
-                      {previewAttachment.assigneeLetter}
-                    </span>
-                    <span className="text-on-surface font-medium">
-                      {previewAttachment.assigneeName}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="px-4 py-3 flex items-center justify-between gap-3 tabular-nums">
-                  <span className="text-outline">Extensión y tamaño</span>
-                  <span className="text-on-surface font-mono">
-                    .{getExtension(previewAttachment.name)} ·{' '}
-                    {previewAttachment.size}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="px-4 sm:px-6 py-3.5 border-t border-white/10 bg-white/[0.025] flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
-              <button
-                type="button"
+      {/* Preview Modal */}
+      <Modal
+        open={Boolean(previewAttachment)}
+        onClose={() => setPreviewAttachment(null)}
+        title={previewAttachment?.name || 'Vista previa'}
+        subtitle={
+          previewAttachment
+            ? `${getAttachmentMeta(previewAttachment.type).label} · ${previewAttachment.size} · ${previewAttachment.uploadedAt}`
+            : undefined
+        }
+        icon={
+          previewAttachment ? getAttachmentMeta(previewAttachment.type).icon : 'description'
+        }
+        maxWidthClass="sm:max-w-2xl"
+        footer={
+          previewAttachment ? (
+            <div className="w-full flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+              <Button
+                variant="secondary"
+                icon="view_kanban"
                 onClick={() => {
                   setPreviewAttachment(null);
                   onNavigate('kanban');
                 }}
-                className="min-h-[40px] px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-on-surface text-xs font-medium border border-white/10 flex items-center justify-center gap-1.5 transition-colors"
               >
-                <span className="material-symbols-outlined text-[16px]">
-                  view_kanban
-                </span>
-                <span>Ver en Kanban ({previewAttachment.taskCode})</span>
-              </button>
-
-              <button
-                type="button"
+                Ver en Kanban ({previewAttachment.taskCode})
+              </Button>
+              <Button
+                variant="primary"
+                icon="download"
                 onClick={() => handleDownloadAttachment(previewAttachment)}
-                className="min-h-[40px] px-5 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary-container hover:text-on-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg transition-all"
               >
-                <span className="material-symbols-outlined text-[17px]">
-                  download
-                </span>
-                <span>Descargar archivo</span>
-              </button>
+                Descargar archivo
+              </Button>
             </div>
-          </div>
-        </div>
-      )}
+          ) : null
+        }
+      >
+        {previewAttachment && (
+          <div className="space-y-5">
+            {renderVisualPreview(previewAttachment)}
 
-      {/* ================= UPLOAD FILE MODAL ================= */}
-      {showUploadModal && (
-        <div
-          className="fixed inset-0 z-50 bg-[#050914]/80 backdrop-blur-md flex items-center justify-center py-4 animate-fade-in"
-          onClick={() => setShowUploadModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="upload-modal-title"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg mx-4 max-h-[90vh] flex flex-col bg-[#0f1628]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl overflow-hidden"
-          >
-            <div className="px-4 sm:px-6 py-4 border-b border-white/10 bg-white/[0.02] flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-primary-container/25 border border-primary/30 text-primary flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[20px]">
-                    upload_file
-                  </span>
-                </div>
-                <div>
-                  <h2
-                    id="upload-modal-title"
-                    className="text-base font-semibold text-on-surface"
-                  >
-                    Subir archivo al repositorio
-                  </h2>
-                  <p className="text-xs text-outline">
-                    Vincúlalo directamente con un ticket del Sprint
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowUploadModal(false)}
-                className="min-h-[40px] min-w-[40px] rounded-xl text-outline hover:text-on-surface hover:bg-white/[0.06] flex items-center justify-center"
-                aria-label="Cerrar modal de subida"
-              >
-                <span className="material-symbols-outlined text-[20px]">
-                  close
-                </span>
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSubmitUpload}
-              className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"
-            >
-              {/* Native File Picker */}
-              <div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  className="hidden"
-                  onChange={handleFilePicked}
-                />
+            <div className="rounded-xl border border-outline-variant/30 bg-surface-container divide-y divide-outline-variant/20 text-xs">
+              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                <span className="text-outline">Ticket asociado</span>
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full p-5 rounded-xl border border-dashed border-white/20 hover:border-primary/60 bg-white/[0.02] hover:bg-primary/5 flex flex-col items-center justify-center gap-2 text-center transition-colors cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[28px] text-primary">
-                    cloud_upload
-                  </span>
-                  <span className="text-xs font-semibold text-on-surface">
-                    {uploadName
-                      ? `Seleccionado: ${uploadName}`
-                      : 'Seleccionar archivo desde tu equipo'}
-                  </span>
-                  <span className="text-[11px] text-outline">
-                    Soporta PDF, PNG/JPG/SVG, Figma, JSON, YAML, TS o CSS
-                  </span>
-                </button>
-              </div>
-
-              {/* File Name */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="upload-filename"
-                  className="text-xs font-semibold text-on-surface-variant block"
-                >
-                  Nombre del archivo
-                </label>
-                <input
-                  id="upload-filename"
-                  type="text"
-                  required
-                  value={uploadName}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setUploadName(val);
-                    if (val.includes('.')) {
-                      setUploadType(inferTypeFromFilename(val));
-                    }
-                    setUploadError(null);
+                  onClick={() => {
+                    setPreviewAttachment(null);
+                    onNavigate('kanban');
                   }}
-                  placeholder="ej. arquitectura-sync-v3.pdf"
-                  className="w-full min-h-[40px] bg-[#070c19] text-on-surface placeholder:text-outline/60 px-3 py-2 rounded-xl border border-white/10 focus:border-primary/60 outline-none text-sm"
-                />
+                  className="flex items-center gap-1.5 text-primary hover:underline font-medium min-w-0 cursor-pointer"
+                >
+                  <span className="font-mono font-bold shrink-0">
+                    {previewAttachment.taskCode}
+                  </span>
+                  <span className="text-on-surface truncate max-w-[200px] sm:max-w-xs">
+                    {previewAttachment.taskTitle}
+                  </span>
+                  <span className="material-symbols-outlined text-[14px] shrink-0" aria-hidden="true">
+                    arrow_outward
+                  </span>
+                </button>
               </div>
 
-              {/* Type & Size */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="upload-type"
-                    className="text-xs font-semibold text-on-surface-variant block"
-                  >
-                    Tipo de recurso
-                  </label>
-                  <select
-                    id="upload-type"
-                    value={uploadType}
-                    onChange={(e) =>
-                      setUploadType(e.target.value as TaskAttachment['type'])
-                    }
-                    className="w-full min-h-[40px] bg-[#070c19] text-on-surface px-3 py-2 rounded-xl border border-white/10 focus:border-primary/60 outline-none text-xs font-medium"
-                  >
-                    <option value="pdf">PDF</option>
-                    <option value="image">Imagen</option>
-                    <option value="figma">Figma</option>
-                    <option value="code">Código / JSON / YAML</option>
-                    <option value="doc">Documento</option>
-                    <option value="archive">Comprimido (ZIP)</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="upload-size"
-                    className="text-xs font-semibold text-on-surface-variant block"
-                  >
-                    Tamaño estimado
-                  </label>
-                  <input
-                    id="upload-size"
-                    type="text"
-                    value={uploadSize}
-                    onChange={(e) => setUploadSize(e.target.value)}
-                    placeholder="ej. 1.2 MB"
-                    className="w-full min-h-[40px] bg-[#070c19] text-on-surface px-3 py-2 rounded-xl border border-white/10 focus:border-primary/60 outline-none text-xs font-mono"
+              <div className="px-4 py-3 flex items-center justify-between gap-3">
+                <span className="text-outline">Responsable del ticket</span>
+                <div className="flex items-center gap-2">
+                  <Avatar
+                    name={previewAttachment.assigneeName}
+                    letter={previewAttachment.assigneeLetter}
+                    color={previewAttachment.assigneeColor}
+                    size="xs"
                   />
+                  <span className="text-on-surface font-medium">
+                    {previewAttachment.assigneeName}
+                  </span>
                 </div>
               </div>
 
-              {/* Associated Kanban Task */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="upload-task"
-                  className="text-xs font-semibold text-on-surface-variant block"
-                >
-                  Tarea NEX asociada
-                </label>
-                <select
-                  id="upload-task"
-                  value={uploadTaskId}
-                  onChange={(e) => setUploadTaskId(e.target.value)}
-                  className="w-full min-h-[40px] bg-[#070c19] text-on-surface px-3 py-2 rounded-xl border border-white/10 focus:border-primary/60 outline-none text-xs font-medium"
-                >
-                  {tasks.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.code} — {t.title}
-                    </option>
-                  ))}
-                </select>
+              <div className="px-4 py-3 flex items-center justify-between gap-3 tabular-nums">
+                <span className="text-outline">Extensión y tamaño</span>
+                <span className="text-on-surface font-mono">
+                  .{getExtension(previewAttachment.name)} · {previewAttachment.size}
+                </span>
               </div>
-
-              {uploadError && (
-                <p className="text-xs text-error flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[15px]">
-                    error
-                  </span>
-                  <span>{uploadError}</span>
-                </p>
-              )}
-
-              <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowUploadModal(false)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-on-surface text-xs font-medium border border-white/10"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="min-h-[40px] px-5 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary-container hover:text-on-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg"
-                >
-                  <span className="material-symbols-outlined text-[16px]">
-                    add_circle
-                  </span>
-                  <span>Añadir al repositorio</span>
-                </button>
-              </div>
-            </form>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
+
+      {/* Upload File Modal */}
+      <Modal
+        open={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+        title="Subir archivo al repositorio"
+        subtitle="Vincúlalo directamente con un ticket del Sprint"
+        icon="upload_file"
+        maxWidthClass="sm:max-w-lg"
+      >
+        <form onSubmit={handleSubmitUpload} className="space-y-4">
+          <div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              onChange={handleFilePicked}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full p-5 rounded-xl border border-dashed border-outline-variant/60 hover:border-primary bg-surface-container/60 hover:bg-primary-container/20 flex flex-col items-center justify-center gap-2 text-center transition-colors cursor-pointer min-h-[120px]"
+            >
+              <span className="material-symbols-outlined text-[28px] text-primary" aria-hidden="true">
+                cloud_upload
+              </span>
+              <span className="text-xs font-semibold text-on-surface">
+                {uploadName
+                  ? `Seleccionado: ${uploadName}`
+                  : 'Seleccionar archivo desde tu equipo'}
+              </span>
+              <span className="text-[11px] text-outline">
+                Soporta PDF, PNG/JPG/SVG, Figma, JSON, YAML, TS o CSS
+              </span>
+            </button>
+          </div>
+
+          <Input
+            id="upload-filename"
+            label="Nombre del archivo"
+            required
+            value={uploadName}
+            onChange={(e) => {
+              const val = e.target.value;
+              setUploadName(val);
+              if (val.includes('.')) {
+                setUploadType(inferTypeFromFilename(val));
+              }
+              setUploadError(null);
+            }}
+            placeholder="ej. arquitectura-sync-v3.pdf"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              id="upload-type"
+              label="Tipo de recurso"
+              value={uploadType}
+              onChange={(e) =>
+                setUploadType(e.target.value as TaskAttachment['type'])
+              }
+              options={[
+                { value: 'pdf', label: 'PDF' },
+                { value: 'image', label: 'Imagen' },
+                { value: 'figma', label: 'Figma' },
+                { value: 'code', label: 'Código / JSON / YAML' },
+                { value: 'doc', label: 'Documento' },
+                { value: 'archive', label: 'Comprimido (ZIP)' },
+              ]}
+            />
+
+            <Input
+              id="upload-size"
+              label="Tamaño estimado"
+              value={uploadSize}
+              onChange={(e) => setUploadSize(e.target.value)}
+              placeholder="ej. 1.2 MB"
+            />
+          </div>
+
+          <Select
+            id="upload-task"
+            label="Tarea NEX asociada"
+            value={uploadTaskId}
+            onChange={(e) => setUploadTaskId(e.target.value)}
+            options={tasks.map((t) => ({
+              value: t.id,
+              label: `${t.code} — ${t.title}`,
+            }))}
+          />
+
+          {uploadError && (
+            <p className="text-xs text-danger flex items-center gap-1.5 font-medium">
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                error
+              </span>
+              <span>{uploadError}</span>
+            </p>
+          )}
+
+          <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5">
+            <Button
+              variant="secondary"
+              onClick={() => setShowUploadModal(false)}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary" icon="add_circle">
+              Añadir al repositorio
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

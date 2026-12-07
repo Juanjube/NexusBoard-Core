@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PresenceStatus, ScreenId, UserProfile, Workspace } from '../types';
 import { PRESENCE_OPTIONS, getPresenceMeta } from '../utils/presence';
+import { Button, Input, Modal, Tabs } from '../components/ui';
+import { useToast } from '../contexts/ToastContext';
 
 interface ProfileScreenProps {
   user: UserProfile;
@@ -67,6 +69,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   currentWorkspace,
   teamMembersCount = 4,
 }) => {
+  const { showToast } = useToast();
   const initialAvatarRef = useRef<string>(user.avatarUrl);
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -94,7 +97,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   const [modalError, setModalError] = useState<string | null>(null);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
-  const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
   // Interactive Slack/Discord-style presence & status note state
   const [isPresenceMenuOpen, setIsPresenceMenuOpen] = useState(false);
@@ -118,14 +120,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (isEditModalOpen) setIsEditModalOpen(false);
-        if (isPresenceMenuOpen) setIsPresenceMenuOpen(false);
+      if (e.key === 'Escape' && isPresenceMenuOpen) {
+        setIsPresenceMenuOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isEditModalOpen, isPresenceMenuOpen]);
+  }, [isPresenceMenuOpen]);
 
   useEffect(() => {
     if (!isPresenceMenuOpen) return;
@@ -146,6 +147,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       ...user,
       presenceStatus: nextStatus,
     });
+    const meta = getPresenceMeta(nextStatus);
+    showToast(`Estado actualizado a: ${meta.label}`, 'info');
   };
 
   const handleSaveStatusMessage = (value?: string) => {
@@ -156,6 +159,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       presenceStatus: user.presenceStatus || 'available',
       statusMessage: nextMessage,
     });
+    showToast(
+      nextMessage ? 'Mensaje de estado actualizado.' : 'Mensaje de estado eliminado.',
+      'success'
+    );
   };
 
   const handleClearStatusMessage = () => {
@@ -165,6 +172,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       presenceStatus: user.presenceStatus || 'available',
       statusMessage: '',
     });
+    showToast('Mensaje de estado eliminado.', 'info');
   };
 
   const openEditModal = (tab: EditProfileTab = 'appearance') => {
@@ -277,48 +285,36 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     });
 
     setIsEditModalOpen(false);
-    setSavedMessage(
+    showToast(
       hasPwdInput
         ? 'Perfil y contraseña actualizados correctamente en toda la interfaz.'
-        : 'Perfil actualizado y sincronizado correctamente en toda la interfaz.'
+        : 'Perfil actualizado y sincronizado correctamente en toda la interfaz.',
+      'success'
     );
-    setTimeout(() => {
-      setSavedMessage(null);
-    }, 4000);
   };
 
   const activeBannerGradient = user.bannerGradient || BANNER_PRESETS[0].gradient;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6 pb-20 animate-fade-in">
-      {/* Clean Page Header (No duplicate action buttons or logout) */}
-      <div className="pb-5 border-b border-white/10">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-on-surface">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6 pb-24 animate-fade-in">
+      {/* Clean Page Header */}
+      <div className="pb-5 border-b border-outline-variant/25">
+        <h1 className="nx-h1 text-on-surface">
           Mi Perfil & Equipo
         </h1>
-        <p className="text-sm text-outline mt-1">
+        <p className="nx-body text-outline mt-1">
           Tu identidad en el espacio de trabajo, disponibilidad en vivo y métricas de productividad.
         </p>
       </div>
-
-      {/* Confirmation Feedback Banner */}
-      {savedMessage && (
-        <div className="px-4 py-3 rounded-xl bg-tertiary/10 border border-tertiary/30 text-tertiary text-xs font-medium flex items-center gap-2.5 animate-fade-in">
-          <span className="material-symbols-outlined text-[18px] shrink-0">
-            check_circle
-          </span>
-          <span>{savedMessage}</span>
-        </div>
-      )}
 
       {/* Main Responsive Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* LEFT COLUMN: Clean Profile Card (GitHub + Linear style) */}
         <div className="lg:col-span-5">
-          <section className="bg-surface-container-low border border-white/10 rounded-2xl shadow-xl overflow-hidden">
+          <section className="bg-surface-container-low border border-outline-variant/30 rounded-2xl shadow-lg overflow-hidden">
             {/* Clean Banner (No overlaid buttons) */}
             <div
-              className="relative h-28 sm:h-32 w-full bg-[#131b2e] overflow-hidden"
+              className="relative h-28 sm:h-32 w-full bg-surface-container overflow-hidden"
               style={
                 !user.bannerUrl
                   ? { backgroundImage: activeBannerGradient }
@@ -333,7 +329,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   className="w-full h-full object-cover"
                 />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#0b1326]/65 via-transparent to-transparent pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-surface-container-low/70 via-transparent to-transparent pointer-events-none" />
             </div>
 
             {/* Avatar at bottom-left edge of banner + Pencil button + Identity + Single Presence Selector */}
@@ -346,65 +342,63 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       alt={user.username}
                       referrerPolicy="no-referrer"
                       onError={() => setAvatarLoadError(true)}
-                      className="w-24 h-24 rounded-full object-cover ring-4 ring-[#131b2e] shadow-xl bg-[#0b1326]"
+                      className="w-24 h-24 rounded-full object-cover ring-4 ring-surface-container-low shadow-xl bg-surface"
                     />
                   ) : (
                     <div
-                      className="w-24 h-24 rounded-full flex items-center justify-center text-white text-2xl font-bold ring-4 ring-[#131b2e] shadow-xl"
+                      className="w-24 h-24 rounded-full flex items-center justify-center text-white text-2xl font-bold ring-4 ring-surface-container-low shadow-xl"
                       style={{ backgroundColor: user.avatarColor }}
                     >
                       {user.avatarLetter}
                     </div>
                   )}
 
-                  {/* Visual-only status dot (not duplicated as a second interactive trigger) */}
                   <span
-                    className={`absolute bottom-1 right-1 w-4 h-4 rounded-full ${userPresence.dotClass} ring-4 ring-[#131b2e]`}
+                    className={`absolute bottom-1 right-1 w-4 h-4 rounded-full ${userPresence.dotClass} ring-4 ring-surface-container-low`}
                     title={userPresence.label}
                   />
                 </div>
 
-                {/* Pencil button right beside the avatar to open Edit Profile Modal */}
                 <button
                   type="button"
                   onClick={() => openEditModal('appearance')}
-                  className="mb-1 w-9 h-9 rounded-full bg-primary-container hover:bg-primary text-on-primary-container hover:text-on-primary border-2 border-[#131b2e] shadow-lg flex items-center justify-center transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="mb-1 min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] w-9 h-9 rounded-full bg-primary hover:opacity-95 text-on-primary border-2 border-surface-container-low shadow-lg flex items-center justify-center transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   title="Editar perfil"
                   aria-label="Editar perfil"
                 >
-                  <span className="material-symbols-outlined text-[18px]">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     edit
                   </span>
                 </button>
               </div>
 
-              {/* Identity: ONLY Name, Role / Title, Workspace / Team */}
+              {/* Identity */}
               <div className="space-y-1">
-                <h2 className="text-xl font-bold text-on-surface truncate">
+                <h2 className="nx-h2 text-on-surface truncate">
                   {user.username}
                 </h2>
                 <p className="text-sm font-medium text-primary truncate">
                   {user.teamRole}
                 </p>
                 <div className="flex items-center gap-1.5 text-xs text-outline pt-0.5 min-w-0">
-                  <span className="material-symbols-outlined text-[15px] text-tertiary shrink-0">
+                  <span className="material-symbols-outlined text-[15px] text-tertiary shrink-0" aria-hidden="true">
                     workspaces
                   </span>
                   <span className="truncate">{user.teamName}</span>
                 </div>
               </div>
 
-              {/* Single Interactive Presence Selector (no duplicate status badges elsewhere in card) */}
-              <div className="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+              {/* Single Interactive Presence Selector */}
+              <div className="mt-4 pt-4 border-t border-outline-variant/25 space-y-2.5">
                 <div className="flex items-stretch gap-2">
                   <button
                     type="button"
                     onClick={() => setIsPresenceMenuOpen((prev) => !prev)}
                     aria-expanded={isPresenceMenuOpen}
-                    className={`flex-1 min-w-0 min-h-[42px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${
+                    className={`flex-1 min-w-0 min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
                       isPresenceMenuOpen
-                        ? 'bg-[#0b1224] border-primary/50 ring-2 ring-primary/20'
-                        : 'bg-[#0b1224]/80 hover:bg-[#0e172d] border-white/10 hover:border-white/20'
+                        ? 'bg-surface-container border-primary/60 ring-2 ring-primary/20'
+                        : 'bg-surface-container-lowest hover:bg-surface-container border-outline-variant/35 hover:border-outline-variant/60'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -423,13 +417,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                           )}
                         </div>
                         {!user.statusMessage && (
-                          <span className="text-[11px] text-outline/80 block truncate">
+                          <span className="text-[11px] text-outline block truncate">
                             Añadir nota de estado o cambiar disponibilidad...
                           </span>
                         )}
                       </div>
                     </div>
-                    <span className="material-symbols-outlined text-[18px] text-outline shrink-0">
+                    <span className="material-symbols-outlined text-[18px] text-outline shrink-0" aria-hidden="true">
                       {isPresenceMenuOpen ? 'expand_less' : 'expand_more'}
                     </span>
                   </button>
@@ -438,11 +432,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                     <button
                       type="button"
                       onClick={handleClearStatusMessage}
-                      className="min-h-[42px] px-2.5 rounded-xl bg-white/[0.04] hover:bg-rose-500/15 text-outline hover:text-rose-300 border border-white/10 hover:border-rose-500/30 flex items-center justify-center transition-colors shrink-0"
+                      className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-surface-container hover:bg-danger-container text-outline hover:text-danger border border-outline-variant/35 hover:border-danger/35 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                       title="Limpiar mensaje de estado"
                       aria-label="Limpiar mensaje de estado"
                     >
-                      <span className="material-symbols-outlined text-[17px]">
+                      <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
                         close
                       </span>
                     </button>
@@ -451,10 +445,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
                 {/* Expandable Slack/Discord-Style Presence & Status Note Selector */}
                 {isPresenceMenuOpen && (
-                  <div className="rounded-xl bg-[#090f1f] border border-white/15 shadow-2xl p-3.5 space-y-3.5 animate-fade-in">
+                  <div className="rounded-xl bg-surface-container-lowest border border-outline-variant/40 shadow-2xl p-3.5 space-y-3.5 animate-fade-in">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-[16px] text-primary">
+                        <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">
                           sensors
                         </span>
                         <span>Estado de disponibilidad</span>
@@ -462,13 +456,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsPresenceMenuOpen(false)}
-                        className="text-[11px] text-outline hover:text-on-surface px-1.5 py-0.5 rounded"
+                        className="text-[11px] text-outline hover:text-on-surface px-2 py-1 rounded cursor-pointer"
                       >
                         Cerrar
                       </button>
                     </div>
 
-                    {/* 5 Presence Options */}
                     <div className="space-y-1">
                       {PRESENCE_OPTIONS.map((opt) => {
                         const isSelected =
@@ -478,10 +471,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                             key={opt.id}
                             type="button"
                             onClick={() => handleSelectPresence(opt.id)}
-                            className={`w-full min-h-[40px] px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2.5 transition-all ${
+                            className={`w-full min-h-[44px] px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2.5 transition-all cursor-pointer ${
                               isSelected
-                                ? 'bg-white/[0.08] border-primary/50 shadow-sm'
-                                : 'bg-transparent border-transparent hover:bg-white/[0.04] hover:border-white/10'
+                                ? 'bg-primary-container/35 border-primary/50 shadow-sm'
+                                : 'bg-transparent border-transparent hover:bg-surface-container hover:border-outline-variant/30'
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -490,6 +483,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                               />
                               <span
                                 className={`material-symbols-outlined text-[16px] shrink-0 ${opt.textClass}`}
+                                aria-hidden="true"
                               >
                                 {opt.icon}
                               </span>
@@ -503,7 +497,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                               </div>
                             </div>
                             {isSelected && (
-                              <span className="material-symbols-outlined text-[16px] text-primary shrink-0">
+                              <span className="material-symbols-outlined text-[16px] text-primary shrink-0" aria-hidden="true">
                                 check
                               </span>
                             )}
@@ -512,68 +506,68 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       })}
                     </div>
 
-                    {/* Optional Custom Status Message */}
-                    <div className="pt-3 border-t border-white/10 space-y-2.5">
-                      <label
-                        htmlFor="profile-status-note-input"
-                        className="text-xs font-semibold text-on-surface-variant flex items-center justify-between gap-2"
-                      >
-                        <span>Mensaje de estado opcional</span>
-                        <span className="text-[10px] font-mono text-outline tabular-nums">
+                    <div className="pt-3 border-t border-outline-variant/25 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="profile-status-note-input"
+                          className="text-xs font-semibold text-on-surface-variant"
+                        >
+                          Mensaje de estado opcional
+                        </label>
+                        <span className="text-[11px] font-mono text-outline tabular-nums">
                           {statusMessageDraft.length}/60
                         </span>
-                      </label>
+                      </div>
 
                       <div className="flex flex-col sm:flex-row items-stretch gap-2">
-                        <input
-                          id="profile-status-note-input"
-                          type="text"
-                          maxLength={60}
-                          value={statusMessageDraft}
-                          onChange={(e) => setStatusMessageDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleSaveStatusMessage();
-                            }
-                          }}
-                          placeholder="Ej. Trabajando en Kanban..."
-                          className="flex-1 min-w-0 min-h-[40px] bg-[#060a15] text-on-surface placeholder:text-outline/60 px-3 py-2 rounded-lg border border-white/10 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 outline-none text-xs"
-                        />
+                        <div className="flex-1 min-w-0">
+                          <Input
+                            id="profile-status-note-input"
+                            maxLength={60}
+                            value={statusMessageDraft}
+                            onChange={(e) => setStatusMessageDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleSaveStatusMessage();
+                              }
+                            }}
+                            placeholder="Ej. Trabajando en Kanban..."
+                          />
+                        </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
+                          <Button
+                            variant="primary"
+                            size="sm"
                             onClick={() => handleSaveStatusMessage()}
-                            className="flex-1 sm:flex-none min-h-[40px] px-3 py-2 rounded-lg bg-primary-container hover:bg-primary text-on-primary-container hover:text-on-primary text-xs font-semibold transition-colors whitespace-nowrap"
                           >
                             Guardar
-                          </button>
+                          </Button>
 
                           {(statusMessageDraft.trim().length > 0 ||
                             Boolean(user.statusMessage)) && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               onClick={handleClearStatusMessage}
-                              className="min-h-[40px] px-3 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-on-surface-variant hover:text-on-surface border border-white/10 text-xs font-medium transition-colors whitespace-nowrap"
                             >
                               Limpiar
-                            </button>
+                            </Button>
                           )}
                         </div>
                       </div>
 
-                      {/* Quick Status Note Presets */}
                       <div className="flex flex-wrap gap-1.5">
                         {STATUS_NOTE_PRESETS.map((preset) => (
                           <button
                             key={preset}
                             type="button"
                             onClick={() => handleSaveStatusMessage(preset)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] border transition-colors ${
+                            className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] border transition-colors cursor-pointer ${
                               user.statusMessage === preset
-                                ? 'bg-primary/15 text-primary border-primary/40 font-medium'
-                                : 'bg-white/[0.03] hover:bg-white/[0.07] text-outline hover:text-on-surface border-white/10'
+                                ? 'bg-primary-container/60 text-primary border-primary/40 font-medium'
+                                : 'bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface border-outline-variant/30'
                             }`}
                           >
                             {preset}
@@ -590,11 +584,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
         {/* RIGHT COLUMN: Productivity Metrics & Compact Workspace/Account Block */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Top: 4 Equal-Height Productivity Stat Cards */}
-          <section className="bg-surface-container-low border border-white/10 rounded-2xl p-5 sm:p-6 shadow-lg space-y-4">
+          <section className="bg-surface-container-low border border-outline-variant/30 rounded-2xl p-5 sm:p-6 shadow-md space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-primary">
+              <h3 className="nx-h3 text-on-surface flex items-center gap-2">
+                <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
                   monitoring
                 </span>
                 <span>Estadísticas de Productividad</span>
@@ -603,12 +596,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 items-stretch">
-              <div className="h-full min-h-[108px] bg-[#0b1224] p-4 rounded-xl border border-white/[0.08] flex flex-col justify-between gap-2 min-w-0">
+              <div className="h-full min-h-[108px] bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/25 flex flex-col justify-between gap-2 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-outline truncate">
                     Tareas Completadas
                   </span>
-                  <span className="material-symbols-outlined text-[16px] text-tertiary shrink-0">
+                  <span className="material-symbols-outlined text-[16px] text-success shrink-0" aria-hidden="true">
                     task_alt
                   </span>
                 </div>
@@ -617,12 +610,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </span>
               </div>
 
-              <div className="h-full min-h-[108px] bg-[#0b1224] p-4 rounded-xl border border-white/[0.08] flex flex-col justify-between gap-2 min-w-0">
+              <div className="h-full min-h-[108px] bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/25 flex flex-col justify-between gap-2 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-outline truncate">
                     Pizarrones / Boards
                   </span>
-                  <span className="material-symbols-outlined text-[16px] text-primary shrink-0">
+                  <span className="material-symbols-outlined text-[16px] text-primary shrink-0" aria-hidden="true">
                     dashboard
                   </span>
                 </div>
@@ -631,12 +624,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </span>
               </div>
 
-              <div className="h-full min-h-[108px] bg-[#0b1224] p-4 rounded-xl border border-white/[0.08] flex flex-col justify-between gap-2 min-w-0">
+              <div className="h-full min-h-[108px] bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/25 flex flex-col justify-between gap-2 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-outline truncate">
                     Eventos de Agenda
                   </span>
-                  <span className="material-symbols-outlined text-[16px] text-sky-400 shrink-0">
+                  <span className="material-symbols-outlined text-[16px] text-info shrink-0" aria-hidden="true">
                     event
                   </span>
                 </div>
@@ -645,12 +638,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </span>
               </div>
 
-              <div className="h-full min-h-[108px] bg-[#0b1224] p-4 rounded-xl border border-white/[0.08] flex flex-col justify-between gap-2 min-w-0">
+              <div className="h-full min-h-[108px] bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/25 flex flex-col justify-between gap-2 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-outline truncate">
                     Horas de Focus
                   </span>
-                  <span className="material-symbols-outlined text-[16px] text-amber-400 shrink-0">
+                  <span className="material-symbols-outlined text-[16px] text-warning shrink-0" aria-hidden="true">
                     schedule
                   </span>
                 </div>
@@ -661,28 +654,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </div>
           </section>
 
-          {/* Bottom: Compact Workspace & Account Block (No repeated fields from Profile Card) */}
-          <section className="bg-surface-container-low border border-white/10 rounded-2xl overflow-hidden shadow-lg">
-            <div className="px-5 sm:px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 bg-white/[0.02]">
-              <h3 className="text-sm font-semibold text-on-surface flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-primary">
+          <section className="bg-surface-container-low border border-outline-variant/30 rounded-2xl overflow-hidden shadow-md">
+            <div className="px-5 sm:px-6 py-4 border-b border-outline-variant/25 flex flex-wrap items-center justify-between gap-2 bg-surface-container/50">
+              <h3 className="nx-h3 text-on-surface flex items-center gap-2">
+                <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
                   badge
                 </span>
                 <span>Espacio de Trabajo y Cuenta</span>
               </h3>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="edit"
                 onClick={() => openEditModal('details')}
-                className="min-h-[34px] px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-on-surface flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               >
-                <span className="material-symbols-outlined text-[15px] text-primary">
-                  edit
-                </span>
-                <span>Editar datos</span>
-              </button>
+                Editar datos
+              </Button>
             </div>
 
-            <div className="divide-y divide-white/[0.07] text-xs sm:text-sm">
+            <div className="divide-y divide-outline-variant/20 text-xs sm:text-sm">
               <div className="px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
                 <span className="text-outline">Correo electrónico</span>
                 <span className="font-medium text-on-surface truncate">
@@ -702,10 +692,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('cowork-equipo')}
-                  className="text-left sm:text-right font-medium text-primary hover:underline tabular-nums flex items-center gap-1"
+                  className="text-left sm:text-right font-medium text-primary hover:underline tabular-nums flex items-center gap-1 min-h-[36px] cursor-pointer"
                 >
                   <span>{teamMembersCount} integrantes activos</span>
-                  <span className="material-symbols-outlined text-[14px]">
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                     arrow_forward
                   </span>
                 </button>
@@ -715,7 +705,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => openEditModal('password')}
-                  className="text-left sm:text-right text-xs font-semibold text-tertiary hover:underline"
+                  className="text-left sm:text-right text-xs font-semibold text-tertiary hover:underline min-h-[36px] cursor-pointer"
                 >
                   Cambiar contraseña
                 </button>
@@ -726,538 +716,398 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </div>
 
       {/* Bottom Module Footer: Editar perfil & Configuración */}
-      <div className="pt-5 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pt-5 border-t border-outline-variant/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-xs text-outline">
           Para administrar seguridad, verificación 2FA o cerrar sesión, visita Configuración.
         </p>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            icon="edit"
             onClick={() => openEditModal('appearance')}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary-container hover:text-on-primary text-xs font-semibold transition-all flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0"
           >
-            <span className="material-symbols-outlined text-[16px]">edit</span>
-            <span>Editar perfil</span>
-          </button>
+            Editar perfil
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            icon="settings"
             onClick={() => onNavigate('settings')}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-colors border border-white/10 flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
-            <span className="material-symbols-outlined text-[16px]">settings</span>
-            <span>Configuración</span>
-          </button>
+            Configuración
+          </Button>
         </div>
       </div>
 
-      {/* ================= COMPLETE EDIT PROFILE MODAL ================= */}
-      {isEditModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-[#050914]/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"
-          onClick={() => setIsEditModalOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="edit-profile-modal-title"
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-2xl w-full max-h-[90vh] overflow-y-auto bg-[#0f1628]/98 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-[0_24px_70px_-12px_rgba(0,0,0,0.85)] flex flex-col"
-          >
-            {/* Modal Header */}
-            <div className="sticky top-0 z-10 px-4 sm:px-6 py-4 bg-[#0f1628]/95 backdrop-blur-xl border-b border-white/10 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-primary-container/20 border border-primary/25 text-primary flex items-center justify-center shrink-0">
-                  <span className="material-symbols-outlined text-[20px]">
-                    manage_accounts
+      {/* Complete Edit Profile Modal */}
+      <Modal
+        open={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        title="Editar Perfil"
+        subtitle="Personaliza tu foto, banner, datos de equipo y contraseña"
+        icon="manage_accounts"
+        maxWidthClass="sm:max-w-2xl"
+      >
+        <form onSubmit={handleSaveProfileModal} className="space-y-5">
+          <Tabs
+            activeId={activeTab}
+            onChange={(id) => {
+              setActiveTab(id as EditProfileTab);
+              setModalError(null);
+            }}
+            items={[
+              { id: 'appearance', label: 'Foto y Banner', icon: 'palette' },
+              { id: 'details', label: 'Datos y Equipo', icon: 'badge' },
+              { id: 'password', label: 'Contraseña', icon: 'lock' },
+            ]}
+            className="w-full"
+          />
+
+          {modalError && (
+            <div className="px-4 py-3 rounded-xl bg-danger-container border border-danger/35 text-on-danger-container text-xs font-medium flex items-center gap-2">
+              <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
+                error
+              </span>
+              <span>{modalError}</span>
+            </div>
+          )}
+
+          {/* TAB 1: FOTO Y BANNER */}
+          {activeTab === 'appearance' && (
+            <div className="space-y-6">
+              {/* Live Combined Preview */}
+              <div className="rounded-xl border border-outline-variant/35 bg-surface-container-lowest overflow-hidden">
+                <div
+                  className="h-24 sm:h-28 w-full relative"
+                  style={
+                    !draftBannerUrl
+                      ? { backgroundImage: draftBannerGradient }
+                      : undefined
+                  }
+                >
+                  {draftBannerUrl && (
+                    <img
+                      src={draftBannerUrl}
+                      alt="Vista previa del banner"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-surface-container-lowest/80 via-transparent to-transparent" />
+                  <span className="absolute top-2.5 right-3 text-[11px] font-mono text-white/90 bg-black/50 px-2 py-0.5 rounded">
+                    Vista previa en vivo
                   </span>
                 </div>
-                <div className="min-w-0">
-                  <h2
-                    id="edit-profile-modal-title"
-                    className="text-base sm:text-lg font-semibold text-on-surface truncate"
-                  >
-                    Editar Perfil
-                  </h2>
-                  <p className="text-xs text-outline truncate">
-                    Personaliza tu foto, banner, datos de equipo y contraseña
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsEditModalOpen(false)}
-                className="min-h-[40px] min-w-[40px] rounded-xl text-outline hover:text-on-surface hover:bg-white/[0.06] flex items-center justify-center transition-colors shrink-0"
-                aria-label="Cerrar modal de edición"
-              >
-                <span className="material-symbols-outlined text-[20px]">
-                  close
-                </span>
-              </button>
-            </div>
-
-            {/* Sub-Navigation Tabs */}
-            <div className="px-4 sm:px-6 pt-2 border-b border-white/10 bg-white/[0.015] flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
-              {(
-                [
-                  { id: 'appearance', label: 'Foto y Banner', icon: 'palette' },
-                  { id: 'details', label: 'Datos y Equipo', icon: 'badge' },
-                  { id: 'password', label: 'Contraseña', icon: 'lock' },
-                ] as const
-              ).map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      setModalError(null);
-                    }}
-                    className={`min-h-[40px] px-3.5 py-2 text-xs font-semibold flex items-center gap-1.5 border-b-2 -mb-px transition-colors whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'border-primary text-on-surface'
-                        : 'border-transparent text-outline hover:text-on-surface'
-                    }`}
-                  >
-                    <span
-                      className={`material-symbols-outlined text-[16px] ${
-                        isActive ? 'text-primary' : 'text-outline'
-                      }`}
-                    >
-                      {tab.icon}
-                    </span>
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Modal Form Body */}
-            <form onSubmit={handleSaveProfileModal} className="p-4 sm:p-6 space-y-6">
-              {modalError && (
-                <div className="px-4 py-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] shrink-0">
-                    error
-                  </span>
-                  <span>{modalError}</span>
-                </div>
-              )}
-
-              {/* TAB 1: FOTO Y BANNER */}
-              {activeTab === 'appearance' && (
-                <div className="space-y-6">
-                  {/* Live Combined Preview */}
-                  <div className="rounded-xl border border-white/10 bg-[#080d1a] overflow-hidden">
+                <div className="px-4 pb-4 -mt-9 relative flex items-end gap-3">
+                  {draftAvatarUrl ? (
+                    <img
+                      src={draftAvatarUrl}
+                      alt="Vista previa de avatar"
+                      referrerPolicy="no-referrer"
+                      className="w-16 h-16 rounded-full object-cover ring-4 ring-surface-container-lowest bg-surface shrink-0"
+                    />
+                  ) : (
                     <div
-                      className="h-24 sm:h-28 w-full relative"
-                      style={
-                        !draftBannerUrl
-                          ? { backgroundImage: draftBannerGradient }
-                          : undefined
-                      }
+                      className="w-16 h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ring-4 ring-surface-container-lowest shrink-0"
+                      style={{ backgroundColor: draftAvatarColor }}
                     >
-                      {draftBannerUrl && (
-                        <img
-                          src={draftBannerUrl}
-                          alt="Vista previa del banner"
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#080d1a]/75 via-transparent to-transparent" />
-                      <span className="absolute top-2.5 right-3 text-[10px] font-mono text-white/80 bg-black/40 px-2 py-0.5 rounded">
-                        Vista previa en vivo
-                      </span>
+                      {getInitials(draftUsername)}
                     </div>
-                    <div className="px-4 pb-4 -mt-9 relative flex items-end gap-3">
-                      {draftAvatarUrl ? (
-                        <img
-                          src={draftAvatarUrl}
-                          alt="Vista previa de avatar"
-                          referrerPolicy="no-referrer"
-                          className="w-16 h-16 rounded-full object-cover ring-4 ring-[#080d1a] bg-[#0b1326] shrink-0"
-                        />
-                      ) : (
-                        <div
-                          className="w-16 h-16 rounded-full flex items-center justify-center text-white text-lg font-bold ring-4 ring-[#080d1a] shrink-0"
-                          style={{ backgroundColor: draftAvatarColor }}
-                        >
-                          {getInitials(draftUsername)}
-                        </div>
-                      )}
-                      <div className="min-w-0 pb-0.5">
-                        <div className="text-sm font-bold text-on-surface truncate">
-                          {draftUsername || 'Sin nombre'}
-                        </div>
-                        <div className="text-xs text-primary truncate">
-                          {draftTeamRole || 'Miembro'} · {draftTeamName || 'Equipo'}
-                        </div>
-                      </div>
+                  )}
+                  <div className="min-w-0 pb-0.5">
+                    <div className="text-sm font-bold text-on-surface truncate">
+                      {draftUsername || 'Sin nombre'}
                     </div>
-                  </div>
-
-                  {/* Avatar Controls */}
-                  <div className="space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-semibold text-on-surface">
-                          Foto de perfil
-                        </h3>
-                        <p className="text-xs text-outline">
-                          Sube una imagen desde tu dispositivo o usa tus iniciales con color.
-                        </p>
-                      </div>
-                      <input
-                        ref={avatarFileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handleUploadAvatarFile}
-                      />
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => avatarFileInputRef.current?.click()}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-primary-container/20 hover:bg-primary-container/30 text-primary border border-primary/30 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                      >
-                        <span className="material-symbols-outlined text-[16px]">
-                          upload
-                        </span>
-                        <span>Subir foto</span>
-                      </button>
-
-                      {draftAvatarUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setDraftAvatarUrl('')}
-                          className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-on-surface-variant border border-white/10 text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">
-                            delete_outline
-                          </span>
-                          <span>Quitar foto</span>
-                        </button>
-                      )}
-
-                      {initialAvatarRef.current &&
-                        draftAvatarUrl !== initialAvatarRef.current && (
-                          <button
-                            type="button"
-                            onClick={() => setDraftAvatarUrl(initialAvatarRef.current)}
-                            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-on-surface-variant border border-white/10 text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                          >
-                            <span className="material-symbols-outlined text-[16px]">
-                              restart_alt
-                            </span>
-                            <span>Restaurar original</span>
-                          </button>
-                        )}
-                    </div>
-
-                    {/* Initials Color Swatches when no photo or as fallback badge */}
-                    <div className="flex items-center gap-2 pt-1">
-                      <span className="text-xs text-outline mr-1">
-                        Color de iniciales:
-                      </span>
-                      {AVATAR_COLORS.map((hex) => (
-                        <button
-                          key={hex}
-                          type="button"
-                          onClick={() => setDraftAvatarColor(hex)}
-                          className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                            draftAvatarColor === hex
-                              ? 'scale-110 border-white ring-2 ring-primary/50'
-                              : 'border-transparent hover:scale-105'
-                          }`}
-                          style={{ backgroundColor: hex }}
-                          aria-label={`Color ${hex}`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Banner Controls */}
-                  <div className="pt-5 border-t border-white/10 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-semibold text-on-surface">
-                          Banner de portada
-                        </h3>
-                        <p className="text-xs text-outline">
-                          Sube una imagen propia o elige un degradado preconfigurado.
-                        </p>
-                      </div>
-                      <input
-                        ref={bannerFileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handleUploadBannerFile}
-                      />
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => bannerFileInputRef.current?.click()}
-                          className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-on-surface border border-white/10 text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                        >
-                          <span className="material-symbols-outlined text-[16px] text-primary">
-                            add_photo_alternate
-                          </span>
-                          <span>Subir banner</span>
-                        </button>
-                        {draftBannerUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setDraftBannerUrl('')}
-                            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 text-xs font-medium whitespace-nowrap shrink-0"
-                          >
-                            Quitar imagen
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                      {BANNER_PRESETS.map((preset) => {
-                        const isSelected =
-                          !draftBannerUrl &&
-                          draftBannerGradient === preset.gradient;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            onClick={() => {
-                              setDraftBannerUrl('');
-                              setDraftBannerGradient(preset.gradient);
-                            }}
-                            className={`group rounded-xl overflow-hidden border text-left transition-all ${
-                              isSelected
-                                ? 'border-primary ring-2 ring-primary/40'
-                                : 'border-white/10 hover:border-white/25'
-                            }`}
-                          >
-                            <div
-                              className="h-11 w-full"
-                              style={{ backgroundImage: preset.gradient }}
-                            />
-                            <div className="px-2 py-1.5 bg-[#080d1a] text-[10px] font-medium text-on-surface-variant truncate">
-                              {preset.label}
-                            </div>
-                          </button>
-                        );
-                      })}
+                    <div className="text-xs text-primary truncate">
+                      {draftTeamRole || 'Miembro'} · {draftTeamName || 'Equipo'}
                     </div>
                   </div>
                 </div>
-              )}
-
-              {/* TAB 2: DATOS PERSONALES Y EQUIPO */}
-              {activeTab === 'details' && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="profile-edit-name"
-                        className="text-xs font-semibold text-on-surface-variant block"
-                      >
-                        Nombre completo
-                      </label>
-                      <input
-                        id="profile-edit-name"
-                        type="text"
-                        required
-                        value={draftUsername}
-                        onChange={(e) => setDraftUsername(e.target.value)}
-                        placeholder="Tu nombre"
-                        className="w-full min-h-[42px] bg-[#070c19] text-on-surface px-3.5 py-2 rounded-xl border border-white/10 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 outline-none text-sm"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="profile-edit-email"
-                        className="text-xs font-semibold text-on-surface-variant block"
-                      >
-                        Correo electrónico
-                      </label>
-                      <input
-                        id="profile-edit-email"
-                        type="email"
-                        required
-                        value={draftEmail}
-                        onChange={(e) => setDraftEmail(e.target.value)}
-                        placeholder="nombre@empresa.com"
-                        className="w-full min-h-[42px] bg-[#070c19] text-on-surface px-3.5 py-2 rounded-xl border border-white/10 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 outline-none text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="profile-edit-role"
-                        className="text-xs font-semibold text-on-surface-variant block"
-                      >
-                        Rol / Título en el equipo
-                      </label>
-                      <input
-                        id="profile-edit-role"
-                        type="text"
-                        value={draftTeamRole}
-                        onChange={(e) => setDraftTeamRole(e.target.value)}
-                        placeholder="ej. Líder de Sesión"
-                        className="w-full min-h-[42px] bg-[#070c19] text-on-surface px-3.5 py-2 rounded-xl border border-white/10 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 outline-none text-sm"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="profile-edit-team"
-                        className="text-xs font-semibold text-on-surface-variant block"
-                      >
-                        Zona de trabajo / Equipo
-                      </label>
-                      <input
-                        id="profile-edit-team"
-                        type="text"
-                        value={draftTeamName}
-                        onChange={(e) => setDraftTeamName(e.target.value)}
-                        placeholder="ej. Core Product Lab"
-                        className="w-full min-h-[42px] bg-[#070c19] text-on-surface px-3.5 py-2 rounded-xl border border-white/10 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 outline-none text-sm"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: CONTRASEÑA */}
-              {activeTab === 'password' && (
-                <div className="space-y-4">
-                  <p className="text-xs text-outline">
-                    Deja estos campos vacíos si solo deseas actualizar tu apariencia o datos personales.
-                  </p>
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="profile-current-pwd"
-                      className="text-xs font-semibold text-on-surface-variant block"
-                    >
-                      Contraseña actual
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="profile-current-pwd"
-                        type={showCurrentPwd ? 'text' : 'password'}
-                        value={currentPassword}
-                        onChange={(e) => setCurrentPassword(e.target.value)}
-                        placeholder="Ingresa tu contraseña actual"
-                        autoComplete="current-password"
-                        className="w-full min-h-[42px] bg-[#070c19] text-on-surface px-3.5 pr-11 py-2 rounded-xl border border-white/10 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 outline-none text-sm"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCurrentPwd((v) => !v)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-outline hover:text-on-surface"
-                        aria-label="Mostrar u ocultar contraseña actual"
-                      >
-                        <span className="material-symbols-outlined text-[18px]">
-                          {showCurrentPwd ? 'visibility_off' : 'visibility'}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="profile-new-pwd"
-                        className="text-xs font-semibold text-on-surface-variant block"
-                      >
-                        Nueva contraseña
-                      </label>
-                      <div className="relative">
-                        <input
-                          id="profile-new-pwd"
-                          type={showNewPwd ? 'text' : 'password'}
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          placeholder="Mínimo 8 caracteres"
-                          autoComplete="new-password"
-                          className="w-full min-h-[42px] bg-[#070c19] text-on-surface px-3.5 pr-11 py-2 rounded-xl border border-white/10 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 outline-none text-sm"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowNewPwd((v) => !v)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-outline hover:text-on-surface"
-                          aria-label="Mostrar u ocultar nueva contraseña"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">
-                            {showNewPwd ? 'visibility_off' : 'visibility'}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="profile-confirm-pwd"
-                        className="text-xs font-semibold text-on-surface-variant block"
-                      >
-                        Confirmar nueva contraseña
-                      </label>
-                      <div className="relative">
-                        <input
-                          id="profile-confirm-pwd"
-                          type={showConfirmPwd ? 'text' : 'password'}
-                          value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
-                          placeholder="Repite la nueva contraseña"
-                          autoComplete="new-password"
-                          className="w-full min-h-[42px] bg-[#070c19] text-on-surface px-3.5 pr-11 py-2 rounded-xl border border-white/10 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 outline-none text-sm"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowConfirmPwd((v) => !v)}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-outline hover:text-on-surface"
-                          aria-label="Mostrar u ocultar confirmación"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">
-                            {showConfirmPwd ? 'visibility_off' : 'visibility'}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Modal Footer */}
-              <div className="pt-4 border-t border-white/10 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setIsEditModalOpen(false)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-on-surface text-xs font-medium border border-white/10 transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="min-h-[40px] px-5 py-2 rounded-xl bg-primary-container hover:bg-primary text-on-primary-container hover:text-on-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_18px_rgba(128,131,255,0.35)] transition-all active:scale-[0.98]"
-                >
-                  <span className="material-symbols-outlined text-[17px]">
-                    save
-                  </span>
-                  <span>Guardar cambios</span>
-                </button>
               </div>
-            </form>
+
+              {/* Avatar Controls */}
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-on-surface">
+                      Foto de perfil
+                    </h3>
+                    <p className="text-xs text-outline">
+                      Sube una imagen desde tu dispositivo o usa tus iniciales con color.
+                    </p>
+                  </div>
+                  <input
+                    ref={avatarFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleUploadAvatarFile}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    icon="upload"
+                    onClick={() => avatarFileInputRef.current?.click()}
+                  >
+                    Subir foto
+                  </Button>
+
+                  {draftAvatarUrl && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon="delete_outline"
+                      onClick={() => setDraftAvatarUrl('')}
+                    >
+                      Quitar foto
+                    </Button>
+                  )}
+
+                  {initialAvatarRef.current &&
+                    draftAvatarUrl !== initialAvatarRef.current && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        icon="restart_alt"
+                        onClick={() => setDraftAvatarUrl(initialAvatarRef.current)}
+                      >
+                        Restaurar original
+                      </Button>
+                    )}
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <span className="text-xs text-outline mr-1">
+                    Color de iniciales:
+                  </span>
+                  {AVATAR_COLORS.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setDraftAvatarColor(hex)}
+                      className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer ${
+                        draftAvatarColor === hex
+                          ? 'scale-110 border-on-surface ring-2 ring-primary/50'
+                          : 'border-transparent hover:scale-105'
+                      }`}
+                      style={{ backgroundColor: hex }}
+                      aria-label={`Color ${hex}`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Banner Controls */}
+              <div className="pt-5 border-t border-outline-variant/25 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-on-surface">
+                      Banner de portada
+                    </h3>
+                    <p className="text-xs text-outline">
+                      Sube una imagen propia o elige un degradado preconfigurado.
+                    </p>
+                  </div>
+                  <input
+                    ref={bannerFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleUploadBannerFile}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon="add_photo_alternate"
+                      onClick={() => bannerFileInputRef.current?.click()}
+                    >
+                      Subir banner
+                    </Button>
+                    {draftBannerUrl && (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setDraftBannerUrl('')}
+                      >
+                        Quitar imagen
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  {BANNER_PRESETS.map((preset) => {
+                    const isSelected =
+                      !draftBannerUrl &&
+                      draftBannerGradient === preset.gradient;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setDraftBannerUrl('');
+                          setDraftBannerGradient(preset.gradient);
+                        }}
+                        className={`group rounded-xl overflow-hidden border text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-primary ring-2 ring-primary/40'
+                            : 'border-outline-variant/40 hover:border-outline-variant/80'
+                        }`}
+                      >
+                        <div
+                          className="h-11 w-full"
+                          style={{ backgroundImage: preset.gradient }}
+                        />
+                        <div className="px-2 py-1.5 bg-surface-container-lowest text-[11px] font-medium text-on-surface-variant truncate">
+                          {preset.label}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: DATOS PERSONALES Y EQUIPO */}
+          {activeTab === 'details' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  id="profile-edit-name"
+                  label="Nombre completo"
+                  required
+                  value={draftUsername}
+                  onChange={(e) => setDraftUsername(e.target.value)}
+                  placeholder="Tu nombre"
+                />
+
+                <Input
+                  id="profile-edit-email"
+                  label="Correo electrónico"
+                  type="email"
+                  required
+                  value={draftEmail}
+                  onChange={(e) => setDraftEmail(e.target.value)}
+                  placeholder="nombre@empresa.com"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  id="profile-edit-role"
+                  label="Rol / Título en el equipo"
+                  value={draftTeamRole}
+                  onChange={(e) => setDraftTeamRole(e.target.value)}
+                  placeholder="ej. Líder de Sesión"
+                />
+
+                <Input
+                  id="profile-edit-team"
+                  label="Zona de trabajo / Equipo"
+                  value={draftTeamName}
+                  onChange={(e) => setDraftTeamName(e.target.value)}
+                  placeholder="ej. Core Product Lab"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: CONTRASEÑA */}
+          {activeTab === 'password' && (
+            <div className="space-y-4">
+              <p className="text-xs text-outline">
+                Deja estos campos vacíos si solo deseas actualizar tu apariencia o datos personales.
+              </p>
+
+              <Input
+                id="profile-current-pwd"
+                label="Contraseña actual"
+                type={showCurrentPwd ? 'text' : 'password'}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Ingresa tu contraseña actual"
+                autoComplete="current-password"
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPwd((v) => !v)}
+                    className="p-1.5 text-outline hover:text-on-surface cursor-pointer"
+                    aria-label="Mostrar u ocultar contraseña actual"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">
+                      {showCurrentPwd ? 'visibility_off' : 'visibility'}
+                    </span>
+                  </button>
+                }
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  id="profile-new-pwd"
+                  label="Nueva contraseña"
+                  type={showNewPwd ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Mínimo 8 caracteres"
+                  autoComplete="new-password"
+                  rightSlot={
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPwd((v) => !v)}
+                      className="p-1.5 text-outline hover:text-on-surface cursor-pointer"
+                      aria-label="Mostrar u ocultar nueva contraseña"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">
+                        {showNewPwd ? 'visibility_off' : 'visibility'}
+                      </span>
+                    </button>
+                  }
+                />
+
+                <Input
+                  id="profile-confirm-pwd"
+                  label="Confirmar nueva contraseña"
+                  type={showConfirmPwd ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repite la nueva contraseña"
+                  autoComplete="new-password"
+                  rightSlot={
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPwd((v) => !v)}
+                      className="p-1.5 text-outline hover:text-on-surface cursor-pointer"
+                      aria-label="Mostrar u ocultar confirmación"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">
+                        {showConfirmPwd ? 'visibility_off' : 'visibility'}
+                      </span>
+                    </button>
+                  }
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Modal Footer */}
+          <div className="pt-4 border-t border-outline-variant/25 flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5">
+            <Button
+              variant="secondary"
+              onClick={() => setIsEditModalOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary" icon="save">
+              Guardar cambios
+            </Button>
           </div>
-        </div>
-      )}
+        </form>
+      </Modal>
     </div>
   );
 };

@@ -165,6 +165,147 @@ Reglas estrictas:
     }
   });
 
+  // Real conversational AI & workspace action proposals endpoint
+  app.post('/api/ai/chat', async (req, res) => {
+    try {
+      const {
+        message,
+        history = [],
+        contextScope = 'Central',
+        responseMode = 'Equilibrado',
+        context = {},
+      } = req.body || {};
+
+      if (!message || typeof message !== 'string' || !message.trim()) {
+        return res.status(400).json({ error: 'Se requiere un mensaje para consultar al asistente.' });
+      }
+
+      if (!process.env.GEMINI_API_KEY) {
+        return res.status(500).json({
+          error: 'No se encontró GEMINI_API_KEY configurada en el servidor. Configura la clave para activar las respuestas con IA.',
+        });
+      }
+
+      const todayISO = typeof context.todayISO === 'string'
+        ? context.todayISO
+        : new Date().toISOString().slice(0, 10);
+
+      const tasksSummary = Array.isArray(context.tasks)
+        ? context.tasks.slice(0, 25).map((t: any) => ({
+            code: t.code,
+            title: t.title,
+            column: t.column,
+            priority: t.priority,
+            dueDate: t.dueDate,
+            assignee: t.assignee?.name,
+          }))
+        : [];
+
+      const eventsSummary = Array.isArray(context.events)
+        ? context.events.slice(0, 20).map((ev: any) => ({
+            title: ev.title,
+            time: ev.time,
+            day: ev.day,
+            source: ev.source || ev.type,
+          }))
+        : [];
+
+      const recentHistory = Array.isArray(history)
+        ? history
+            .slice(-6)
+            .map((m: any) => `${m.sender === 'user' ? 'Usuario' : 'Asistente'}: ${m.text}`)
+            .join('\n')
+        : '';
+
+      const systemInstruction = `Eres Nexus AI, el asistente operativo senior integrado en NexusBoard Core.
+Responde siempre en español claro, útil y directo, adaptado al ámbito "${contextScope}" y al estilo "${responseMode}".
+Fecha actual de referencia: ${todayISO}.
+
+Reglas para acciones estructuradas ("actions"):
+- Si el usuario solicita crear una tarea (o usa /tarea), propone una acción type="create_task" con title, priority ("Urgente"|"Alta"|"Media"|"Normal"), column ("todo"|"in_progress"|"review"|"done"), dueDate (legible ej. "Hoy", "Mañana", o "10 dic"), y tags.
+- Si el usuario solicita mover o priorizar/actualizar una tarea existente (ej. /priorizar, mover ticket a Review/Done), propone acciones type="move_task" con taskCode (ej. "NEX-488"), column y/o priority.
+- Si el usuario solicita agendar una reunión o evento (o usa /evento), propone una acción type="create_event" con title, dateISO (formato YYYY-MM-DD relativo a ${todayISO}), startTime ("HH:mm"), endTime ("HH:mm").
+- Si la petición es consultiva (/resumen, /criticas, preguntas sobre arquitectura o sprint), responde con información real basada en las tareas y eventos adjuntos y opcionalmente type="summarize" (o actions vacío []).
+- No inventes datos que contradigan el estado actual del tablero.`;
+
+      const promptPayload = `Estado actual del espacio de trabajo:
+Tareas Kanban (${tasksSummary.length}): ${JSON.stringify(tasksSummary)}
+Eventos de Agenda (${eventsSummary.length}): ${JSON.stringify(eventsSummary)}
+
+Historial reciente:
+${recentHistory || '(Inicio de conversación)'}
+
+Mensaje del usuario:
+"${message.trim()}"`;
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: promptPayload,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              reply: {
+                type: Type.STRING,
+                description: 'Respuesta principal clara en español para mostrar al usuario.',
+              },
+              bullets: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: 'Lista opcional de puntos clave o métricas concretas.',
+              },
+              actions: {
+                type: Type.ARRAY,
+                description: 'Acciones propuestas que el usuario confirmará antes de aplicar.',
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    type: {
+                      type: Type.STRING,
+                      description: 'Uno de: create_task | move_task | create_event | summarize',
+                    },
+                    label: {
+                      type: Type.STRING,
+                      description: 'Etiqueta breve de la acción propuesta para el botón de confirmación.',
+                    },
+                    title: { type: Type.STRING },
+                    taskCode: { type: Type.STRING },
+                    column: { type: Type.STRING },
+                    priority: { type: Type.STRING },
+                    dueDate: { type: Type.STRING },
+                    tags: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    dateISO: { type: Type.STRING },
+                    startTime: { type: Type.STRING },
+                    endTime: { type: Type.STRING },
+                  },
+                  required: ['type', 'label'],
+                },
+              },
+            },
+            required: ['reply'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse(response.text || '{}');
+      if (!parsed || typeof parsed.reply !== 'string') {
+        return res.status(502).json({ error: 'La respuesta del modelo de IA no tuvo el formato esperado.' });
+      }
+      res.json({
+        reply: parsed.reply,
+        bullets: Array.isArray(parsed.bullets) ? parsed.bullets : [],
+        actions: Array.isArray(parsed.actions) ? parsed.actions : [],
+      });
+    } catch (error: any) {
+      console.error('Error in /api/ai/chat:', error);
+      res.status(500).json({
+        error: error?.message || 'No se pudo conectar con Nexus AI. Verifica tu conexión e inténtalo de nuevo.',
+      });
+    }
+  });
+
   const isHmrDisabled = process.env.DISABLE_HMR === 'true';
 
   const vite = await createViteServer({

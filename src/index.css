@@ -1,54 +1,297 @@
 @import "tailwindcss";
 
-@theme {
-  --color-surface: #0b1326;
-  --color-surface-dim: #0b1326;
-  --color-surface-bright: #31394d;
-  --color-surface-container-lowest: #060e20;
-  --color-surface-container-low: #131b2e;
-  --color-surface-container: #171f33;
-  --color-surface-container-high: #222a3d;
-  --color-surface-container-highest: #2d3449;
-  --color-on-surface: #dae2fd;
-  --color-on-surface-variant: #c7c4d7;
-  --color-inverse-surface: #dae2fd;
-  --color-inverse-on-surface: #283044;
-  --color-outline: #908fa0;
-  --color-outline-variant: #464554;
-  --color-surface-tint: #c0c1ff;
-  --color-primary: #c0c1ff;
-  --color-on-primary: #1000a9;
-  --color-primary-container: #8083ff;
-  --color-on-primary-container: #0d0096;
-  --color-inverse-primary: #494bd6;
-  --color-secondary: #bdc2ff;
-  --color-on-secondary: #131e8c;
-  --color-secondary-container: #2f3aa3;
-  --color-on-secondary-container: #a8afff;
-  --color-tertiary: #4edea3;
-  --color-on-tertiary: #003824;
-  --color-tertiary-container: #00885d;
-  --color-on-tertiary-container: #000703;
-  --color-error: #ffb4ab;
-  --color-on-error: #690005;
-  --color-error-container: #93000a;
-  --color-on-error-container: #ffdad6;
-  --color-primary-fixed: #e1e0ff;
-  --color-primary-fixed-dim: #c0c1ff;
-  --color-on-primary-fixed: #07006c;
-  --color-on-primary-fixed-variant: #2f2ebe;
-  --color-secondary-fixed: #e0e0ff;
-  --color-secondary-fixed-dim: #bdc2ff;
-  --color-on-secondary-fixed: #000767;
-  --color-on-secondary-fixed-variant: #2f3aa3;
-  --color-tertiary-fixed: #6ffbbe;
-  --color-tertiary-fixed-dim: #4edea3;
-  --color-on-tertiary-fixed: #002113;
-  --color-on-tertiary-fixed-variant: #005236;
-  --color-background: #0b1326;
-  --color-on-background: #dae2fd;
-  --color-surface-variant: #2d3449;
+@custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  color-scheme: light;
+  --nx-surface: #f8faff;
+  --nx-surface-dim: #eef2f9;
+  --nx-surface-bright: #ffffff;
+  --nx-surface-container-lowest: #ffffff;
+  --nx-surface-container-low: #f1f5fc;
+  --nx-surface-container: #e8eef8;
+  --nx-surface-container-high: #dde5f4;
+  --nx-surface-container-highest: #d1dced;
+  --nx-on-surface: #0f172a;
+  --nx-on-surface-variant: #475569;
+  --nx-inverse-surface: #0f172a;
+  --nx-inverse-on-surface: #f1f5f9;
+  --nx-outline: #64748b;
+  --nx-outline-variant: #cbd5e1;
+  --nx-surface-tint: #4f46e5;
+  --nx-primary: #4f46e5;
+  --nx-on-primary: #ffffff;
+  --nx-primary-container: #e0e7ff;
+  --nx-on-primary-container: #312e81;
+  --nx-inverse-primary: #818cf8;
+  --nx-secondary: #4338ca;
+  --nx-on-secondary: #ffffff;
+  --nx-secondary-container: #e0e7ff;
+  --nx-on-secondary-container: #312e81;
+  --nx-tertiary: #059669;
+  --nx-on-tertiary: #ffffff;
+  --nx-tertiary-container: #d1fae5;
+  --nx-on-tertiary-container: #065f46;
+  --nx-error: #dc2626;
+  --nx-on-error: #ffffff;
+  --nx-error-container: #fee2e2;
+  --nx-on-error-container: #991b1b;
+  --nx-primary-fixed: #e0e7ff;
+  --nx-primary-fixed-dim: #c7d2fe;
+  --nx-on-primary-fixed: #1e1b4b;
+  --nx-on-primary-fixed-variant: #3730a3;
+  --nx-secondary-fixed: #e0e7ff;
+  --nx-secondary-fixed-dim: #c7d2fe;
+  --nx-on-secondary-fixed: #1e1b4b;
+  --nx-on-secondary-fixed-variant: #3730a3;
+  --nx-tertiary-fixed: #d1fae5;
+  --nx-tertiary-fixed-dim: #6ee7b7;
+  --nx-on-tertiary-fixed: #064e3b;
+  --nx-on-tertiary-fixed-variant: #047857;
+  --nx-background: #f8faff;
+  --nx-on-background: #0f172a;
+  --nx-surface-variant: #e2e8f0;
+
+  /* Semantic Status */
+  --nx-success: #059669;
+  --nx-on-success: #ffffff;
+  --nx-success-container: #d1fae5;
+  --nx-on-success-container: #065f46;
+
+  --nx-warning: #d97706;
+  --nx-on-warning: #ffffff;
+  --nx-warning-container: #fef3c7;
+  --nx-on-warning-container: #92400e;
+
+  --nx-info: #0284c7;
+  --nx-on-info: #ffffff;
+  --nx-info-container: #e0f2fe;
+  --nx-on-info-container: #075985;
+
+  --nx-danger: #dc2626;
+  --nx-on-danger: #ffffff;
+  --nx-danger-container: #fee2e2;
+  --nx-on-danger-container: #991b1b;
+
+  /* Unified Priority Tokens */
+  --nx-priority-urgent: #b91c1c;
+  --nx-priority-urgent-bg: #fee2e2;
+  --nx-priority-urgent-border: #fca5a5;
+
+  --nx-priority-high: #b45309;
+  --nx-priority-high-bg: #fef3c7;
+  --nx-priority-high-border: #fcd34d;
+
+  --nx-priority-medium: #4338ca;
+  --nx-priority-medium-bg: #e0e7ff;
+  --nx-priority-medium-border: #a5b4fc;
+
+  --nx-priority-normal: #047857;
+  --nx-priority-normal-bg: #d1fae5;
+  --nx-priority-normal-border: #6ee7b7;
+
+  /* Structural Surfaces */
+  --nx-sidebar: #f1f5fc;
+  --nx-sidebar-footer: #e8eef8;
+  --nx-header: rgba(248, 250, 255, 0.9);
+  --nx-glass: rgba(255, 255, 255, 0.88);
+  --nx-scroll-track: #eef2f9;
+  --nx-scroll-thumb: #cbd5e1;
+  --nx-scroll-thumb-hover: #94a3b8;
+}
+
+.dark {
+  color-scheme: dark;
+  --nx-surface: #0b1326;
+  --nx-surface-dim: #0b1326;
+  --nx-surface-bright: #31394d;
+  --nx-surface-container-lowest: #060e20;
+  --nx-surface-container-low: #131b2e;
+  --nx-surface-container: #171f33;
+  --nx-surface-container-high: #222a3d;
+  --nx-surface-container-highest: #2d3449;
+  --nx-on-surface: #dae2fd;
+  --nx-on-surface-variant: #c7c4d7;
+  --nx-inverse-surface: #dae2fd;
+  --nx-inverse-on-surface: #283044;
+  --nx-outline: #908fa0;
+  --nx-outline-variant: #464554;
+  --nx-surface-tint: #c0c1ff;
+  --nx-primary: #c0c1ff;
+  --nx-on-primary: #1000a9;
+  --nx-primary-container: #8083ff;
+  --nx-on-primary-container: #0d0096;
+  --nx-inverse-primary: #494bd6;
+  --nx-secondary: #bdc2ff;
+  --nx-on-secondary: #131e8c;
+  --nx-secondary-container: #2f3aa3;
+  --nx-on-secondary-container: #a8afff;
+  --nx-tertiary: #4edea3;
+  --nx-on-tertiary: #003824;
+  --nx-tertiary-container: #00885d;
+  --nx-on-tertiary-container: #000703;
+  --nx-error: #ffb4ab;
+  --nx-on-error: #690005;
+  --nx-error-container: #93000a;
+  --nx-on-error-container: #ffdad6;
+  --nx-primary-fixed: #e1e0ff;
+  --nx-primary-fixed-dim: #c0c1ff;
+  --nx-on-primary-fixed: #07006c;
+  --nx-on-primary-fixed-variant: #2f2ebe;
+  --nx-secondary-fixed: #e0e0ff;
+  --nx-secondary-fixed-dim: #bdc2ff;
+  --nx-on-secondary-fixed: #000767;
+  --nx-on-secondary-fixed-variant: #2f3aa3;
+  --nx-tertiary-fixed: #6ffbbe;
+  --nx-tertiary-fixed-dim: #4edea3;
+  --nx-on-tertiary-fixed: #002113;
+  --nx-on-tertiary-fixed-variant: #005236;
+  --nx-background: #0b1326;
+  --nx-on-background: #dae2fd;
+  --nx-surface-variant: #2d3449;
+
+  /* Semantic Status */
+  --nx-success: #4edea3;
+  --nx-on-success: #003824;
+  --nx-success-container: rgba(16, 185, 129, 0.16);
+  --nx-on-success-container: #6ee7b7;
+
+  --nx-warning: #fbbf24;
+  --nx-on-warning: #451a03;
+  --nx-warning-container: rgba(245, 158, 11, 0.16);
+  --nx-on-warning-container: #fcd34d;
+
+  --nx-info: #38bdf8;
+  --nx-on-info: #082f49;
+  --nx-info-container: rgba(56, 189, 248, 0.16);
+  --nx-on-info-container: #7dd3fc;
+
+  --nx-danger: #fb7185;
+  --nx-on-danger: #4c0519;
+  --nx-danger-container: rgba(244, 63, 94, 0.16);
+  --nx-on-danger-container: #fda4af;
+
+  /* Unified Priority Tokens */
+  --nx-priority-urgent: #fda4af;
+  --nx-priority-urgent-bg: rgba(244, 63, 94, 0.16);
+  --nx-priority-urgent-border: rgba(244, 63, 94, 0.35);
+
+  --nx-priority-high: #fcd34d;
+  --nx-priority-high-bg: rgba(245, 158, 11, 0.16);
+  --nx-priority-high-border: rgba(245, 158, 11, 0.35);
+
+  --nx-priority-medium: #c0c1ff;
+  --nx-priority-medium-bg: rgba(128, 131, 255, 0.16);
+  --nx-priority-medium-border: rgba(128, 131, 255, 0.35);
+
+  --nx-priority-normal: #6ee7b7;
+  --nx-priority-normal-bg: rgba(16, 185, 129, 0.16);
+  --nx-priority-normal-border: rgba(16, 185, 129, 0.35);
+
+  /* Structural Surfaces */
+  --nx-sidebar: #0d121d;
+  --nx-sidebar-footer: #0a0e17;
+  --nx-header: rgba(13, 18, 29, 0.9);
+  --nx-glass: rgba(15, 20, 28, 0.85);
+  --nx-scroll-track: #060e20;
+  --nx-scroll-thumb: #222a3d;
+  --nx-scroll-thumb-hover: #2d3449;
+}
+
+@theme inline {
+  --color-surface: var(--nx-surface);
+  --color-surface-dim: var(--nx-surface-dim);
+  --color-surface-bright: var(--nx-surface-bright);
+  --color-surface-container-lowest: var(--nx-surface-container-lowest);
+  --color-surface-container-low: var(--nx-surface-container-low);
+  --color-surface-container: var(--nx-surface-container);
+  --color-surface-container-high: var(--nx-surface-container-high);
+  --color-surface-container-highest: var(--nx-surface-container-highest);
+  --color-on-surface: var(--nx-on-surface);
+  --color-on-surface-variant: var(--nx-on-surface-variant);
+  --color-inverse-surface: var(--nx-inverse-surface);
+  --color-inverse-on-surface: var(--nx-inverse-on-surface);
+  --color-outline: var(--nx-outline);
+  --color-outline-variant: var(--nx-outline-variant);
+  --color-surface-tint: var(--nx-surface-tint);
+  --color-primary: var(--nx-primary);
+  --color-on-primary: var(--nx-on-primary);
+  --color-primary-container: var(--nx-primary-container);
+  --color-on-primary-container: var(--nx-on-primary-container);
+  --color-inverse-primary: var(--nx-inverse-primary);
+  --color-secondary: var(--nx-secondary);
+  --color-on-secondary: var(--nx-on-secondary);
+  --color-secondary-container: var(--nx-secondary-container);
+  --color-on-secondary-container: var(--nx-on-secondary-container);
+  --color-tertiary: var(--nx-tertiary);
+  --color-on-tertiary: var(--nx-on-tertiary);
+  --color-tertiary-container: var(--nx-tertiary-container);
+  --color-on-tertiary-container: var(--nx-on-tertiary-container);
+  --color-error: var(--nx-error);
+  --color-on-error: var(--nx-on-error);
+  --color-error-container: var(--nx-error-container);
+  --color-on-error-container: var(--nx-on-error-container);
+  --color-primary-fixed: var(--nx-primary-fixed);
+  --color-primary-fixed-dim: var(--nx-primary-fixed-dim);
+  --color-on-primary-fixed: var(--nx-on-primary-fixed);
+  --color-on-primary-fixed-variant: var(--nx-on-primary-fixed-variant);
+  --color-secondary-fixed: var(--nx-secondary-fixed);
+  --color-secondary-fixed-dim: var(--nx-secondary-fixed-dim);
+  --color-on-secondary-fixed: var(--nx-on-secondary-fixed);
+  --color-on-secondary-fixed-variant: var(--nx-on-secondary-fixed-variant);
+  --color-tertiary-fixed: var(--nx-tertiary-fixed);
+  --color-tertiary-fixed-dim: var(--nx-tertiary-fixed-dim);
+  --color-on-tertiary-fixed: var(--nx-on-tertiary-fixed);
+  --color-on-tertiary-fixed-variant: var(--nx-on-tertiary-fixed-variant);
+  --color-background: var(--nx-background);
+  --color-on-background: var(--nx-on-background);
+  --color-surface-variant: var(--nx-surface-variant);
+
+  /* Semantic Status */
+  --color-success: var(--nx-success);
+  --color-on-success: var(--nx-on-success);
+  --color-success-container: var(--nx-success-container);
+  --color-on-success-container: var(--nx-on-success-container);
+
+  --color-warning: var(--nx-warning);
+  --color-on-warning: var(--nx-on-warning);
+  --color-warning-container: var(--nx-warning-container);
+  --color-on-warning-container: var(--nx-on-warning-container);
+
+  --color-info: var(--nx-info);
+  --color-on-info: var(--nx-on-info);
+  --color-info-container: var(--nx-info-container);
+  --color-on-info-container: var(--nx-on-info-container);
+
+  --color-danger: var(--nx-danger);
+  --color-on-danger: var(--nx-on-danger);
+  --color-danger-container: var(--nx-danger-container);
+  --color-on-danger-container: var(--nx-on-danger-container);
+
+  /* Priorities */
+  --color-priority-urgent: var(--nx-priority-urgent);
+  --color-priority-urgent-bg: var(--nx-priority-urgent-bg);
+  --color-priority-urgent-border: var(--nx-priority-urgent-border);
+
+  --color-priority-high: var(--nx-priority-high);
+  --color-priority-high-bg: var(--nx-priority-high-bg);
+  --color-priority-high-border: var(--nx-priority-high-border);
+
+  --color-priority-medium: var(--nx-priority-medium);
+  --color-priority-medium-bg: var(--nx-priority-medium-bg);
+  --color-priority-medium-border: var(--nx-priority-medium-border);
+
+  --color-priority-normal: var(--nx-priority-normal);
+  --color-priority-normal-bg: var(--nx-priority-normal-bg);
+  --color-priority-normal-border: var(--nx-priority-normal-border);
+
+  /* Structural */
+  --color-sidebar: var(--nx-sidebar);
+  --color-sidebar-footer: var(--nx-sidebar-footer);
+  --color-header: var(--nx-header);
+  --color-glass: var(--nx-glass);
+
+  /* Spacing Scale */
   --spacing-space-xs: 0.25rem;
   --spacing-space-sm: 0.5rem;
   --spacing-space-md: 0.75rem;
@@ -59,6 +302,7 @@
   --spacing-gutter: 1rem;
   --spacing-gutter-compact: 0.5rem;
 
+  /* Font Families */
   --font-display-lg: 'Plus Jakarta Sans', sans-serif;
   --font-headline-lg: 'Plus Jakarta Sans', sans-serif;
   --font-headline-md: 'Plus Jakarta Sans', sans-serif;
@@ -74,24 +318,73 @@
   html, body {
     margin: 0;
     padding: 0;
-    background-color: #0b1326;
-    color: #dae2fd;
+    background-color: var(--nx-surface);
+    color: var(--nx-on-surface);
     font-family: 'Inter', sans-serif;
+    transition: background-color 200ms ease, color 200ms ease;
   }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #060e20;
+    background: var(--nx-scroll-track);
   }
   ::-webkit-scrollbar-thumb {
-    background: #222a3d;
+    background: var(--nx-scroll-thumb);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #2d3449;
+    background: var(--nx-scroll-thumb-hover);
   }
+}
+
+/* Unified Typography Hierarchy (min 11px metadata, 13-14px reading) */
+.nx-h1 {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.75rem;
+  line-height: 2.25rem;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+
+.nx-h2 {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+.nx-h3 {
+  font-family: 'Inter', sans-serif;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+.nx-body {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  font-weight: 400;
+}
+
+.nx-caption {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+}
+
+.nx-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  letter-spacing: 0.02em;
+  font-weight: 500;
 }
 
 .font-display-lg {
@@ -136,7 +429,7 @@
 
 .font-body-md {
   font-family: 'Inter', sans-serif;
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 20px;
   letter-spacing: 0em;
   font-weight: 400;
@@ -153,8 +446,8 @@
 .font-label-sm {
   font-family: 'Inter', sans-serif;
   font-size: 11px;
-  line-height: 14px;
-  letter-spacing: 0.03em;
+  line-height: 15px;
+  letter-spacing: 0.02em;
   font-weight: 600;
 }
 
@@ -171,9 +464,9 @@
 .text-headline-md { font-size: 22px; line-height: 28px; }
 .text-title-md { font-size: 16px; line-height: 24px; }
 .text-body-lg { font-size: 15px; line-height: 24px; }
-.text-body-md { font-size: 13px; line-height: 20px; }
+.text-body-md { font-size: 13.5px; line-height: 20px; }
 .text-label-md { font-size: 12px; line-height: 16px; }
-.text-label-sm { font-size: 11px; line-height: 14px; }
+.text-label-sm { font-size: 11px; line-height: 15px; }
 .text-code-sm { font-size: 11px; line-height: 16px; }
 
 .material-symbols-outlined {
@@ -187,4 +480,3 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-

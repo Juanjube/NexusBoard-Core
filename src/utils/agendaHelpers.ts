@@ -1,3 +1,4 @@
+import { format, setDate } from 'date-fns';
 import { CalendarEvent, CalendarSource, CalendarSyncState } from '../types';
 
 export const GRID_START_HOUR = 8;
@@ -61,11 +62,14 @@ export function parseEventTimeRange(ev: CalendarEvent): ParsedTimeRange {
 export function buildIsoDateTime(
   day: number,
   hhmm: string,
-  tzOffset = '-05:00'
+  tzOffset = '-05:00',
+  anchorDate: Date = new Date()
 ): string {
-  const d = Math.max(1, Math.min(31, day)).toString().padStart(2, '0');
+  const clampedDay = Math.max(1, Math.min(31, day));
+  const target = setDate(anchorDate, clampedDay);
+  const datePart = format(target, 'yyyy-MM-dd');
   const clean = formatMinutesToHHMM(parseTimeToMinutes(hhmm));
-  return `2024-10-${d}T${clean}:00${tzOffset}`;
+  return `${datePart}T${clean}:00${tzOffset}`;
 }
 
 export interface PositionedEvent {
@@ -77,10 +81,6 @@ export interface PositionedEvent {
   totalCols: number;
 }
 
-/**
- * Computes non-overlapping vertical positions and side-by-side lane indices
- * for all events on a given day inside the 08:00-19:00 grid.
- */
 export function layoutDayEvents(dayEvents: CalendarEvent[]): PositionedEvent[] {
   const sorted = [...dayEvents]
     .map((event) => ({ event, range: parseEventTimeRange(event) }))
@@ -89,7 +89,6 @@ export function layoutDayEvents(dayEvents: CalendarEvent[]): PositionedEvent[] {
   const pxPerMin = HOUR_HEIGHT_PX / 60;
   const gridStartMin = GRID_START_HOUR * 60;
 
-  // Sweep-line overlap grouping
   const positioned: PositionedEvent[] = [];
   let cluster: { event: CalendarEvent; range: ParsedTimeRange }[] = [];
   let clusterEnd = -1;
@@ -153,31 +152,31 @@ export function getSourceMeta(source: CalendarSource) {
       return {
         label: 'Google Calendar',
         shortLabel: 'Google Cal',
-        bg: 'bg-secondary-container/85 text-on-secondary-container',
-        cardBg: 'bg-[#172536]/95 border-sky-400/35 text-sky-100',
-        border: 'border-sky-400/40',
-        dot: 'bg-sky-400',
-        pill: 'bg-sky-500/15 text-sky-300 border-sky-400/30',
+        bg: 'bg-info-container text-on-info-container',
+        cardBg: 'bg-info-container/95 border-info/45 text-on-info-container',
+        border: 'border-info/40',
+        dot: 'bg-info',
+        pill: 'bg-info-container text-on-info-container border-info/30',
       };
     case 'team_session':
       return {
         label: 'Sesión de Equipo',
         shortLabel: 'Equipo',
-        bg: 'bg-tertiary-container/85 text-on-tertiary-container',
-        cardBg: 'bg-[#122925]/95 border-emerald-400/35 text-emerald-100',
-        border: 'border-emerald-400/40',
-        dot: 'bg-emerald-400',
-        pill: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
+        bg: 'bg-success-container text-on-success-container',
+        cardBg: 'bg-success-container/95 border-success/45 text-on-success-container',
+        border: 'border-success/40',
+        dot: 'bg-success',
+        pill: 'bg-success-container text-on-success-container border-success/30',
       };
     default:
       return {
         label: 'NexusBoard Core',
         shortLabel: 'Nexus Core',
-        bg: 'bg-primary-container/85 text-on-primary-container',
-        cardBg: 'bg-[#1c1c38]/95 border-indigo-400/35 text-indigo-100',
-        border: 'border-indigo-400/40',
-        dot: 'bg-indigo-400',
-        pill: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30',
+        bg: 'bg-primary-container text-on-primary-container',
+        cardBg: 'bg-primary-container/95 border-primary/45 text-on-primary-container',
+        border: 'border-primary/40',
+        dot: 'bg-primary',
+        pill: 'bg-primary-container text-on-primary-container border-primary/30',
       };
   }
 }
@@ -187,20 +186,20 @@ export function getSyncStateMeta(state?: CalendarSyncState) {
     case 'synced':
       return {
         label: 'Sincronizado',
-        dotClass: 'bg-emerald-400',
-        textClass: 'text-emerald-300',
+        dotClass: 'bg-success',
+        textClass: 'text-success',
       };
     case 'pending':
       return {
         label: 'Pendiente',
-        dotClass: 'bg-amber-400',
-        textClass: 'text-amber-300',
+        dotClass: 'bg-warning',
+        textClass: 'text-warning',
       };
     default:
       return {
         label: 'Local',
-        dotClass: 'bg-slate-400',
-        textClass: 'text-slate-300',
+        dotClass: 'bg-outline',
+        textClass: 'text-on-surface-variant',
       };
   }
 }

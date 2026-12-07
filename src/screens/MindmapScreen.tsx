@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import html2canvas from 'html2canvas';
 import { ScreenId } from '../types';
 import {
   AiDiagramType,
@@ -35,6 +34,8 @@ import {
   MermaidExportModal,
   TemplatesModal,
 } from '../components/mindmap/DiagramModals';
+import { useToast } from '../contexts/ToastContext';
+import { Button, ConfirmDialog, EmptyState } from '../components/ui';
 
 interface MindmapScreenProps {
   onNavigate: (screen: ScreenId) => void;
@@ -54,6 +55,8 @@ function getDefaultDimensions(kind: NodeKind): { width: number; height: number }
 }
 
 export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
+  const { showToast } = useToast();
+
   // Initial projects seeded from templates
   const [projects, setProjects] = useState<DiagramProject[]>(() =>
     DIAGRAM_TEMPLATES.slice(0, 4).map((t) => ({
@@ -91,6 +94,10 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
+  // Confirm dialogs
+  const [pendingDeleteNodeId, setPendingDeleteNodeId] = useState<string | null>(null);
+  const [confirmClearCanvas, setConfirmClearCanvas] = useState<boolean>(false);
+
   // Dragging State
   const [isPanning, setIsPanning] = useState<boolean>(false);
   const panStartRef = useRef<{ x: number; y: number; panX: number; panY: number }>({
@@ -98,6 +105,25 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     y: 0,
     panX: 0,
     panY: 0,
+  });
+
+  // Touch pinch-zoom & pan state
+  const touchStateRef = useRef<{
+    mode: 'none' | 'pan' | 'pinch';
+    startX: number;
+    startY: number;
+    initPanX: number;
+    initPanY: number;
+    initDist: number;
+    initZoom: number;
+  }>({
+    mode: 'none',
+    startX: 0,
+    startY: 0,
+    initPanX: 0,
+    initPanY: 0,
+    initDist: 0,
+    initZoom: 1,
   });
 
   const dragNodeRef = useRef<{
@@ -124,7 +150,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
   const [showExportMenu, setShowExportMenu] = useState<boolean>(false);
   const [showMermaidModal, setShowMermaidModal] = useState<boolean>(false);
   const [mermaidCode, setMermaidCode] = useState<string>('');
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // AI Generator State
   const [aiType, setAiType] = useState<AiDiagramType>('auto');
@@ -136,12 +161,12 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const jsonFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => {
-      setToastMsg((prev) => (prev === msg ? null : prev));
-    }, 2800);
-  }, []);
+  const notify = useCallback(
+    (msg: string, variant: 'info' | 'success' | 'warning' | 'error' = 'info') => {
+      showToast(msg, variant === 'error' ? 'danger' : variant);
+    },
+    [showToast]
+  );
 
   const updateActiveGraph = useCallback(
     (
@@ -182,8 +207,8 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
           : p
       )
     );
-    showToast('Deshacer aplicado');
-  }, [past, activeProject, activeProjectId, showToast]);
+    notify('Deshacer aplicado', 'info');
+  }, [past, activeProject, activeProjectId, notify]);
 
   const handleRedo = useCallback(() => {
     if (future.length === 0) return;
@@ -200,8 +225,8 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
           : p
       )
     );
-    showToast('Rehacer aplicado');
-  }, [future, activeProject, activeProjectId, showToast]);
+    notify('Rehacer aplicado', 'info');
+  }, [future, activeProject, activeProjectId, notify]);
 
   const selectedNode = useMemo(
     () => activeProject.nodes.find((n) => n.id === selectedNodeId) || null,
@@ -218,8 +243,12 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     return activeProject.nodes.find((n) => n.id === selectedNode.parentId) || null;
   }, [selectedNode, activeProject.nodes]);
 
-  const handleDeleteNode = useCallback(
+  const executeDeleteNode = useCallback(
     (nodeId: string) => {
+      const snapshotBefore: GraphSnapshot = {
+        nodes: activeProject.nodes,
+        edges: activeProject.edges,
+      };
       updateActiveGraph((prev) => ({
         nodes: prev.nodes
           .filter((n) => n.id !== nodeId)
@@ -227,21 +256,55 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         edges: prev.edges.filter((e) => e.source !== nodeId && e.target !== nodeId),
       }));
       setSelectedNodeId((cur) => (cur === nodeId ? null : cur));
-      showToast('Nodo eliminado');
+      showToast({
+        message: 'Nodo eliminado',
+        variant: 'info',
+        durationMs: 5000,
+        undoLabel: 'Deshacer',
+        onUndo: () => {
+          setProjects((prev) =>
+            prev.map((p) =>
+              p.id === activeProjectId
+                ? { ...p, nodes: snapshotBefore.nodes, edges: snapshotBefore.edges }
+                : p
+            )
+          );
+          setPast((p) => p.slice(0, -1));
+        },
+      });
     },
-    [updateActiveGraph, showToast]
+    [activeProject.edges, activeProject.nodes, activeProjectId, showToast, updateActiveGraph]
   );
 
   const handleDeleteEdge = useCallback(
     (edgeId: string) => {
+      const snapshotBefore: GraphSnapshot = {
+        nodes: activeProject.nodes,
+        edges: activeProject.edges,
+      };
       updateActiveGraph((prev) => ({
         ...prev,
         edges: prev.edges.filter((e) => e.id !== edgeId),
       }));
       setSelectedEdgeId((cur) => (cur === edgeId ? null : cur));
-      showToast('Conector eliminado');
+      showToast({
+        message: 'Conector eliminado',
+        variant: 'info',
+        durationMs: 5000,
+        undoLabel: 'Deshacer',
+        onUndo: () => {
+          setProjects((prev) =>
+            prev.map((p) =>
+              p.id === activeProjectId
+                ? { ...p, nodes: snapshotBefore.nodes, edges: snapshotBefore.edges }
+                : p
+            )
+          );
+          setPast((p) => p.slice(0, -1));
+        },
+      });
     },
-    [updateActiveGraph, showToast]
+    [activeProject.edges, activeProject.nodes, activeProjectId, showToast, updateActiveGraph]
   );
 
   const handleDuplicateNode = useCallback(
@@ -265,9 +328,9 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
       }));
       setSelectedNodeId(clone.id);
       setSelectedEdgeId(null);
-      showToast('Nodo duplicado');
+      notify('Nodo duplicado', 'success');
     },
-    [activeProject.nodes, updateActiveGraph, showToast]
+    [activeProject.nodes, updateActiveGraph, notify]
   );
 
   // Keyboard shortcuts: Undo, Redo, Delete, Duplicate, Escape
@@ -298,7 +361,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selectedNodeId) {
           e.preventDefault();
-          handleDeleteNode(selectedNodeId);
+          executeDeleteNode(selectedNodeId);
         } else if (selectedEdgeId) {
           e.preventDefault();
           handleDeleteEdge(selectedEdgeId);
@@ -316,7 +379,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     handleUndo,
     handleRedo,
     handleDuplicateNode,
-    handleDeleteNode,
+    executeDeleteNode,
     handleDeleteEdge,
     selectedNodeId,
     selectedEdgeId,
@@ -336,7 +399,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
-  // Coordinate conversions between screen clientX/Y and canvas world X/Y
   const clientToWorld = useCallback(
     (clientX: number, clientY: number) => {
       const rect = canvasViewportRef.current?.getBoundingClientRect();
@@ -382,9 +444,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
             }))
           : undefined,
         stereotype: item.preset?.stereotype,
-        attributes: item.preset?.attributes
-          ? [...item.preset.attributes]
-          : undefined,
+        attributes: item.preset?.attributes ? [...item.preset.attributes] : undefined,
         methods: item.preset?.methods ? [...item.preset.methods] : undefined,
         technology: item.preset?.technology,
         c4Variant: item.preset?.c4Variant,
@@ -403,12 +463,20 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
       }));
       setSelectedNodeId(newNode.id);
       setSelectedEdgeId(null);
-      showToast(`Añadido: ${item.label}`);
+      notify(`Añadido: ${item.label}`, 'success');
     },
-    [activeProject.nodes, pan, zoom, snapToGrid, updateActiveGraph, showToast]
+    [activeProject.nodes, pan, zoom, snapToGrid, updateActiveGraph, notify]
   );
 
-  // Canvas Drag & Drop from Shape Sidebar
+  const handleAddInitialRootNode = () => {
+    const firstCatalogItem = SHAPE_CATALOG[0];
+    if (firstCatalogItem) {
+      createNodeFromCatalog(firstCatalogItem, { x: -120, y: -64 });
+      setPan({ x: 0, y: 0 });
+      setZoom(1);
+    }
+  };
+
   const handleDropShape = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     const raw = e.dataTransfer.getData('application/nexus-shape');
@@ -425,7 +493,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     }
   };
 
-  // Node Pointer Down (Start Drag)
   const handlePointerDownNode = (e: React.PointerEvent, node: DiagramNode) => {
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -435,7 +502,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     const origPositions = new Map<string, { x: number; y: number }>();
     origPositions.set(node.id, { x: node.x, y: node.y });
 
-    // If dragging a container, move all children with it as a block
     if (isContainerKind(node.kind)) {
       for (const child of activeProject.nodes) {
         if (child.parentId === node.id) {
@@ -457,7 +523,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     };
   };
 
-  // Canvas Background Pointer Down (Start Pan)
   const handlePointerDownCanvas = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     setSelectedNodeId(null);
@@ -471,13 +536,10 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     };
   };
 
-  // Global Canvas Pointer Move (Dragging Node, Connecting Port, or Panning)
   const handlePointerMoveCanvas = (e: React.PointerEvent<HTMLDivElement>) => {
     if (connectingFrom) {
       setConnectingFrom((prev) =>
-        prev
-          ? { ...prev, pointerWorld: clientToWorld(e.clientX, e.clientY) }
-          : null
+        prev ? { ...prev, pointerWorld: clientToWorld(e.clientX, e.clientY) } : null
       );
       return;
     }
@@ -495,21 +557,13 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
       const rawX = movingOrig.x + dx;
       const rawY = movingOrig.y + dy;
 
-      const { x: snappedX, y: snappedY, guides } = isContainerKind(
-        movingNode.kind
-      )
+      const { x: snappedX, y: snappedY, guides } = isContainerKind(movingNode.kind)
         ? {
             x: snapToGrid ? Math.round(rawX / 16) * 16 : rawX,
             y: snapToGrid ? Math.round(rawY / 16) * 16 : rawY,
             guides: [],
           }
-        : computeSnapAndGuides(
-            movingNode,
-            rawX,
-            rawY,
-            activeProject.nodes,
-            snapToGrid
-          );
+        : computeSnapAndGuides(movingNode, rawX, rawY, activeProject.nodes, snapToGrid);
 
       setAlignmentGuides(guides);
 
@@ -540,7 +594,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     }
   };
 
-  // Global Canvas Pointer Up (Commit drag + container containment + history)
   const handlePointerUpCanvas = () => {
     setIsPanning(false);
     setAlignmentGuides([]);
@@ -554,7 +607,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
       dragNodeRef.current = null;
 
       if (drag.moved) {
-        // Record history snapshot from before drag started, and resolve parentId containment
         setPast((p) => [...p.slice(-39), drag.snapshotBefore]);
         setFuture([]);
 
@@ -584,20 +636,71 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     }
   };
 
-  // Start & Complete Port Connection
+  // Touch pinch-zoom & pan on canvas
+  const handleTouchStartCanvas = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      touchStateRef.current = {
+        mode: 'pinch',
+        startX: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        startY: (e.touches[0].clientY + e.touches[1].clientY) / 2,
+        initPanX: pan.x,
+        initPanY: pan.y,
+        initDist: Math.hypot(dx, dy) || 1,
+        initZoom: zoom,
+      };
+      setIsPanning(false);
+    } else if (e.touches.length === 1 && e.target === canvasViewportRef.current) {
+      touchStateRef.current = {
+        mode: 'pan',
+        startX: e.touches[0].clientX,
+        startY: e.touches[0].clientY,
+        initPanX: pan.x,
+        initPanY: pan.y,
+        initDist: 0,
+        initZoom: zoom,
+      };
+    }
+  };
+
+  const handleTouchMoveCanvas = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2 && touchStateRef.current.mode === 'pinch') {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nextZoom = Math.min(
+        2.0,
+        Math.max(0.35, Number((touchStateRef.current.initZoom * (dist / touchStateRef.current.initDist)).toFixed(2)))
+      );
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      setZoom(nextZoom);
+      setPan({
+        x: Math.round(touchStateRef.current.initPanX + (midX - touchStateRef.current.startX)),
+        y: Math.round(touchStateRef.current.initPanY + (midY - touchStateRef.current.startY)),
+      });
+    } else if (e.touches.length === 1 && touchStateRef.current.mode === 'pan') {
+      setPan({
+        x: Math.round(touchStateRef.current.initPanX + (e.touches[0].clientX - touchStateRef.current.startX)),
+        y: Math.round(touchStateRef.current.initPanY + (e.touches[0].clientY - touchStateRef.current.startY)),
+      });
+    }
+  };
+
+  const handleTouchEndCanvas = () => {
+    touchStateRef.current.mode = 'none';
+  };
+
   const handleStartPortConnect = (
-    e: React.PointerEvent,
+    _e: React.PointerEvent,
     nodeId: string,
     port: PortDirection
   ) => {
     const node = activeProject.nodes.find((n) => n.id === nodeId);
     if (!node) return;
     const pt = getPortPoint(node, port);
-    setConnectingFrom({
-      nodeId,
-      port,
-      pointerWorld: pt,
-    });
+    setConnectingFrom({ nodeId, port, pointerWorld: pt });
   };
 
   const handleCompletePortConnect = (
@@ -610,9 +713,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
       return;
     }
 
-    const srcNode = activeProject.nodes.find(
-      (n) => n.id === connectingFrom.nodeId
-    );
+    const srcNode = activeProject.nodes.find((n) => n.id === connectingFrom.nodeId);
     const tgtNode = activeProject.nodes.find((n) => n.id === targetNodeId);
     const isMindmapEdge =
       srcNode &&
@@ -640,10 +741,9 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     setSelectedEdgeId(newEdge.id);
     setSelectedNodeId(null);
     setConnectingFrom(null);
-    showToast('Conexión creada');
+    notify('Conexión creada', 'success');
   };
 
-  // Auto-Layout & Fit to Screen
   const handleAutoLayout = useCallback(() => {
     const arranged = applyHierarchicalAutoLayout(
       activeProject.nodes,
@@ -652,8 +752,8 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     updateActiveGraph(() => arranged);
     setPan({ x: 30, y: 10 });
     setZoom(0.88);
-    showToast('Auto-Layout jerárquico aplicado');
-  }, [activeProject.nodes, activeProject.edges, updateActiveGraph, showToast]);
+    notify('Auto-Layout jerárquico aplicado', 'success');
+  }, [activeProject.nodes, activeProject.edges, updateActiveGraph, notify]);
 
   const handleFitScreen = useCallback(() => {
     if (activeProject.nodes.length === 0) {
@@ -672,9 +772,10 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
 
     const contentW = Math.max(200, maxX - minX);
     const contentH = Math.max(200, maxY - minY);
+    const padX = viewW < 768 ? 48 : 340;
     const nextZoom = Math.min(
       1.15,
-      Math.max(0.4, Math.min((viewW - 340) / contentW, (viewH - 180) / contentH))
+      Math.max(0.4, Math.min((viewW - padX) / contentW, (viewH - 180) / contentH))
     );
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
@@ -683,7 +784,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     setPan({ x: -cx * nextZoom, y: -cy * nextZoom });
   }, [activeProject.nodes]);
 
-  // Apply Template
   const handleApplyTemplate = (tpl: DiagramTemplate) => {
     const existing = projects.find((p) => p.id === tpl.id);
     if (existing) {
@@ -718,7 +818,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     setShowTemplatesModal(false);
     setPan({ x: 30, y: 10 });
     setZoom(0.86);
-    showToast(`Plantilla cargada: ${tpl.title}`);
+    notify(`Plantilla cargada: ${tpl.title}`, 'success');
   };
 
   // AI Diagram Generation
@@ -772,9 +872,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
                 isForeign: Boolean(f.isForeign),
               }))
             : undefined,
-          attributes: Array.isArray(rn.attributes)
-            ? rn.attributes.map(String)
-            : undefined,
+          attributes: Array.isArray(rn.attributes) ? rn.attributes.map(String) : undefined,
           methods: Array.isArray(rn.methods) ? rn.methods.map(String) : undefined,
           x: 0,
           y: 0,
@@ -835,35 +933,37 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
       setZoom(0.86);
       setShowAiModal(false);
       setAiPrompt('');
-      showToast(`✨ Diagrama "${newProj.title}" generado con Auto-Layout`);
+      notify(`Diagrama "${newProj.title}" generado con Auto-Layout`, 'success');
     } catch (err: any) {
-      setAiError(err?.message || 'No se pudo generar el diagrama.');
+      setAiError(err?.message || 'No se pudo generar el diagrama. Revisa tu conexión e inténtalo de nuevo.');
     } finally {
       setIsGenerating(false);
     }
   };
 
-  // Multi-Format Exports
+  // Multi-Format Exports (Dynamic html2canvas import!)
   const handleExportPng = async () => {
     setShowExportMenu(false);
     const el = document.getElementById('hybrid-diagram-canvas');
     if (!el) return;
     try {
-      showToast('Generando imagen PNG...');
+      notify('Generando imagen PNG...', 'info');
+      const { default: html2canvas } = await import('html2canvas');
+      const bgHex =
+        getComputedStyle(document.documentElement).getPropertyValue('--nx-surface').trim() || '#090d16';
       const canvas = await html2canvas(el, {
         scale: 2,
-        backgroundColor: '#090d16',
+        backgroundColor: bgHex,
         useCORS: true,
+        logging: false,
       });
       const link = document.createElement('a');
       link.href = canvas.toDataURL('image/png');
-      link.download = `${activeProject.title
-        .toLowerCase()
-        .replace(/\s+/g, '_')}.png`;
+      link.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '_')}.png`;
       link.click();
-      showToast('PNG exportado con éxito');
+      notify('PNG exportado con éxito', 'success');
     } catch {
-      showToast('Error al exportar PNG');
+      notify('Error al exportar PNG', 'error');
     }
   };
 
@@ -878,12 +978,10 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${activeProject.title
-      .toLowerCase()
-      .replace(/\s+/g, '_')}.svg`;
+    link.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '_')}.svg`;
     link.click();
     URL.revokeObjectURL(url);
-    showToast('SVG vectorial exportado');
+    notify('SVG vectorial exportado', 'success');
   };
 
   const handleExportJson = () => {
@@ -893,12 +991,10 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${activeProject.title
-      .toLowerCase()
-      .replace(/\s+/g, '_')}.nexus.json`;
+    link.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '_')}.nexus.json`;
     link.click();
     URL.revokeObjectURL(url);
-    showToast('Respaldo JSON descargado');
+    notify('Respaldo JSON descargado', 'success');
   };
 
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -924,9 +1020,9 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         setActiveProjectId(id);
         setSelectedNodeId(null);
         setSelectedEdgeId(null);
-        showToast(`Importado: ${imported.title}`);
+        notify(`Importado: ${imported.title}`, 'success');
       } catch {
-        showToast('El archivo JSON no tiene estructura válida de diagrama');
+        notify('El archivo JSON no tiene estructura válida de diagrama', 'error');
       }
     };
     reader.readAsText(file);
@@ -936,11 +1032,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
   const handleOpenMermaid = () => {
     setShowExportMenu(false);
     setMermaidCode(
-      buildMermaidCode(
-        activeProject.nodes,
-        activeProject.edges,
-        activeProject.title
-      )
+      buildMermaidCode(activeProject.nodes, activeProject.edges, activeProject.title)
     );
     setShowMermaidModal(true);
   };
@@ -954,7 +1046,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     (n.technology || '').toLowerCase().includes(q) ||
     (n.tags || []).some((t) => t.toLowerCase().includes(q));
 
-  // Ordered nodes: Containers render below non-containers
   const orderedNodes = useMemo(() => {
     const containers = activeProject.nodes.filter((n) => isContainerKind(n.kind));
     const regular = activeProject.nodes.filter((n) => !isContainerKind(n.kind));
@@ -976,7 +1067,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     [activeProject.nodes]
   );
 
-  // Selected Edge Popover screen coordinates
   const selectedEdgePopoverPos = useMemo(() => {
     if (!selectedEdge) return null;
     const s = nodeMap.get(selectedEdge.source);
@@ -989,12 +1079,11 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
     const sx = w / 2 + pan.x + labelPoint.x * zoom;
     const sy = h / 2 + pan.y + labelPoint.y * zoom;
     return {
-      left: Math.max(290, Math.min(w - 360, sx - 160)),
+      left: Math.max(20, Math.min(w - 340, sx - 160)),
       top: Math.max(82, Math.min(h - 210, sy + 20)),
     };
   }, [selectedEdge, nodeMap, pan, zoom]);
 
-  // Mini-map bounding box calculation
   const minimapBounds = useMemo(() => {
     if (activeProject.nodes.length === 0) {
       return { minX: -500, minY: -350, width: 1000, height: 700 };
@@ -1012,7 +1101,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
   }, [activeProject.nodes]);
 
   return (
-    <div className="relative w-full h-[calc(100vh-4rem)] bg-[#090d16] text-slate-100 overflow-hidden select-none">
+    <div className="relative w-full h-[calc(100vh-4rem)] bg-surface text-on-surface overflow-hidden select-none">
       {/* Hidden JSON import input */}
       <input
         ref={jsonFileInputRef}
@@ -1022,18 +1111,11 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         onChange={handleImportJson}
       />
 
-      {/* Toast Notification */}
-      {toastMsg && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#131b30]/95 backdrop-blur-xl border border-indigo-400/40 shadow-2xl text-xs font-semibold text-white flex items-center gap-2 animate-fade-in">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
-      {/* TOP FLOATING COMMAND TOOLBAR (never inside overflow-x-auto so dropdowns don't clip) */}
-      <div className="absolute top-2.5 sm:top-3.5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1rem)] sm:w-auto max-w-[96%] flex flex-wrap justify-center items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-2xl bg-[#0e1424]/92 backdrop-blur-2xl border border-white/10 shadow-2xl">
+      {/* TOP FLOATING COMMAND TOOLBAR */}
+      <div className="absolute top-2.5 sm:top-3.5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1rem)] md:w-auto max-w-[96%] flex flex-wrap justify-center items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-2xl bg-surface-container-high/95 backdrop-blur-2xl border border-outline-variant/40 shadow-xl">
         {/* Project Selector */}
         <select
+          aria-label="Seleccionar proyecto de diagrama"
           value={activeProject.id}
           onChange={(e) => {
             setActiveProjectId(e.target.value);
@@ -1042,7 +1124,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
             setSelectedNodeId(null);
             setSelectedEdgeId(null);
           }}
-          className="max-w-[205px] bg-[#161f36] text-white px-2.5 py-1.5 rounded-xl text-xs font-semibold outline-none border border-white/10 focus:border-indigo-400 truncate"
+          className="max-w-[160px] sm:max-w-[205px] bg-surface-container text-on-surface px-2.5 py-1.5 rounded-xl text-xs font-semibold outline-none border border-outline-variant/40 focus:border-primary truncate"
         >
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
@@ -1051,15 +1133,15 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
           ))}
         </select>
 
-        <div className="w-px h-5 bg-white/10 shrink-0" />
+        <div className="hidden sm:block w-px h-5 bg-outline-variant/40 shrink-0" />
 
         {/* Templates */}
         <button
           type="button"
           onClick={() => setShowTemplatesModal(true)}
-          className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-100 flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+          className="hidden md:flex px-2.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-highest border border-outline-variant/40 text-xs font-semibold text-on-surface items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[16px] text-indigo-300">
+          <span className="material-symbols-outlined text-[16px] text-primary">
             dashboard_customize
           </span>
           <span>Plantillas</span>
@@ -1072,36 +1154,34 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
             setAiError(null);
             setShowAiModal(true);
           }}
-          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-500 to-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-indigo-500/20 hover:opacity-95 whitespace-nowrap shrink-0 transition-all"
+          className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-primary to-tertiary text-on-primary font-bold text-xs flex items-center gap-1.5 shadow-md hover:opacity-95 whitespace-nowrap shrink-0 transition-all cursor-pointer"
         >
-          <span className="material-symbols-outlined text-[16px]">
-            auto_awesome
-          </span>
-          <span>Generar con IA</span>
+          <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+          <span className="hidden sm:inline">Generar con IA</span>
+          <span className="sm:hidden">IA</span>
         </button>
 
         {/* Hierarchical Auto-Layout */}
         <button
           type="button"
           onClick={handleAutoLayout}
-          className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-100 flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+          className="hidden md:flex px-2.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-highest border border-outline-variant/40 text-xs font-semibold text-on-surface items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           title="Ordenar jerárquicamente sin cruces"
         >
-          <span className="material-symbols-outlined text-[16px] text-sky-300">
-            account_tree
-          </span>
+          <span className="material-symbols-outlined text-[16px] text-info">account_tree</span>
           <span>Auto-Layout</span>
         </button>
 
-        <div className="w-px h-5 bg-white/10 shrink-0" />
+        <div className="hidden md:block w-px h-5 bg-outline-variant/40 shrink-0" />
 
         {/* Undo / Redo / Snap */}
         <button
           type="button"
           disabled={past.length === 0}
           onClick={handleUndo}
-          className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-35 text-slate-200 flex items-center justify-center shrink-0"
+          className="w-8 h-8 rounded-xl bg-surface-container hover:bg-surface-container-highest disabled:opacity-35 text-on-surface flex items-center justify-center shrink-0 cursor-pointer"
           title="Deshacer (Ctrl+Z)"
+          aria-label="Deshacer"
         >
           <span className="material-symbols-outlined text-[16px]">undo</span>
         </button>
@@ -1109,18 +1189,19 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
           type="button"
           disabled={future.length === 0}
           onClick={handleRedo}
-          className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-35 text-slate-200 flex items-center justify-center shrink-0"
+          className="w-8 h-8 rounded-xl bg-surface-container hover:bg-surface-container-highest disabled:opacity-35 text-on-surface flex items-center justify-center shrink-0 cursor-pointer"
           title="Rehacer (Ctrl+Y)"
+          aria-label="Rehacer"
         >
           <span className="material-symbols-outlined text-[16px]">redo</span>
         </button>
         <button
           type="button"
           onClick={() => setSnapToGrid((s) => !s)}
-          className={`px-2 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+          className={`hidden lg:flex px-2 py-1.5 rounded-xl border text-[11px] font-semibold items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
             snapToGrid
-              ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-200'
-              : 'bg-white/5 border-white/10 text-slate-400'
+              ? 'bg-primary-container border-primary text-primary'
+              : 'bg-surface-container border-outline-variant/40 text-outline'
           }`}
           title="Ajuste magnético a cuadrícula"
         >
@@ -1129,16 +1210,17 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         </button>
 
         {/* Search */}
-        <div className="relative flex items-center shrink-0">
-          <span className="material-symbols-outlined absolute left-2 text-slate-400 text-[15px]">
+        <div className="hidden sm:flex relative items-center shrink-0">
+          <span className="material-symbols-outlined absolute left-2 text-outline text-[15px]">
             search
           </span>
           <input
             type="text"
+            aria-label="Filtrar nodos del diagrama"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filtrar nodos..."
-            className="w-28 focus:w-36 transition-all bg-[#161f36] text-white pl-7 pr-2 py-1.5 rounded-xl text-xs border border-white/10 focus:border-indigo-400 outline-none"
+            className="w-28 focus:w-36 transition-all bg-surface-container text-on-surface placeholder:text-outline pl-7 pr-2 py-1.5 rounded-xl text-xs border border-outline-variant/40 focus:border-primary outline-none"
           />
         </div>
 
@@ -1147,58 +1229,46 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
           <button
             type="button"
             onClick={() => setShowExportMenu((v) => !v)}
-            className="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-2.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-highest border border-outline-variant/40 text-xs font-semibold text-on-surface flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span className="material-symbols-outlined text-[16px] text-emerald-400">
-              ios_share
-            </span>
-            <span>Exportar</span>
-            <span className="material-symbols-outlined text-[14px] text-slate-400">
-              expand_more
-            </span>
+            <span className="material-symbols-outlined text-[16px] text-tertiary">ios_share</span>
+            <span className="hidden sm:inline">Exportar</span>
+            <span className="material-symbols-outlined text-[14px] text-outline">expand_more</span>
           </button>
 
           {showExportMenu && (
-            <div className="absolute right-0 top-11 w-56 rounded-2xl bg-[#111829]/98 backdrop-blur-2xl border border-white/15 shadow-2xl p-1.5 z-50 space-y-1 animate-fade-in">
+            <div className="absolute right-0 top-11 w-56 rounded-2xl bg-surface-container-high/98 backdrop-blur-2xl border border-outline-variant/40 shadow-2xl p-1.5 z-50 space-y-1">
               <button
                 type="button"
                 onClick={handleExportPng}
-                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-100 hover:bg-white/10 flex items-center gap-2.5"
+                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-on-surface hover:bg-surface-container-highest flex items-center gap-2.5 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[16px] text-emerald-400">
-                  image
-                </span>
+                <span className="material-symbols-outlined text-[16px] text-tertiary">image</span>
                 <span>Exportar PNG (2x)</span>
               </button>
               <button
                 type="button"
                 onClick={handleExportSvg}
-                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-100 hover:bg-white/10 flex items-center gap-2.5"
+                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-on-surface hover:bg-surface-container-highest flex items-center gap-2.5 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[16px] text-sky-400">
-                  polyline
-                </span>
+                <span className="material-symbols-outlined text-[16px] text-info">polyline</span>
                 <span>Exportar SVG Vectorial</span>
               </button>
               <button
                 type="button"
                 onClick={handleOpenMermaid}
-                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-100 hover:bg-white/10 flex items-center gap-2.5"
+                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-on-surface hover:bg-surface-container-highest flex items-center gap-2.5 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[16px] text-purple-400">
-                  code
-                </span>
+                <span className="material-symbols-outlined text-[16px] text-secondary">code</span>
                 <span>Código Mermaid (.mmd)</span>
               </button>
-              <div className="h-px bg-white/10 my-1" />
+              <div className="h-px bg-outline-variant/30 my-1" />
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-100 hover:bg-white/10 flex items-center gap-2.5"
+                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-on-surface hover:bg-surface-container-highest flex items-center gap-2.5 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[16px] text-amber-400">
-                  data_object
-                </span>
+                <span className="material-symbols-outlined text-[16px] text-warning">data_object</span>
                 <span>Exportar JSON Editable</span>
               </button>
               <button
@@ -1207,13 +1277,27 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
                   setShowExportMenu(false);
                   jsonFileInputRef.current?.click();
                 }}
-                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-slate-300 hover:bg-white/10 flex items-center gap-2.5"
+                className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-on-surface-variant hover:bg-surface-container-highest flex items-center gap-2.5 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[16px] text-slate-400">
-                  upload_file
-                </span>
+                <span className="material-symbols-outlined text-[16px] text-outline">upload_file</span>
                 <span>Importar JSON</span>
               </button>
+              {activeProject.nodes.length > 0 && (
+                <>
+                  <div className="h-px bg-outline-variant/30 my-1" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowExportMenu(false);
+                      setConfirmClearCanvas(true);
+                    }}
+                    className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-danger hover:bg-danger-container/50 flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">layers_clear</span>
+                    <span>Vaciar lienzo</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -1226,7 +1310,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         onInsertShape={(item) => createNodeFromCatalog(item)}
       />
 
-      {/* RIGHT CONTEXTUAL INSPECTOR (visible only when node or edge selected) */}
+      {/* RIGHT CONTEXTUAL INSPECTOR */}
       <DiagramInspector
         selectedNode={selectedNode}
         selectedEdge={selectedEdge}
@@ -1234,13 +1318,11 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         onUpdateNode={(nodeId, patch) => {
           updateActiveGraph((prev) => ({
             ...prev,
-            nodes: prev.nodes.map((n) =>
-              n.id === nodeId ? { ...n, ...patch } : n
-            ),
+            nodes: prev.nodes.map((n) => (n.id === nodeId ? { ...n, ...patch } : n)),
           }));
         }}
         onDuplicateNode={handleDuplicateNode}
-        onDeleteNode={handleDeleteNode}
+        onDeleteNode={(nodeId) => setPendingDeleteNodeId(nodeId)}
         onDetachFromParent={(nodeId) => {
           updateActiveGraph((prev) => ({
             ...prev,
@@ -1248,14 +1330,12 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
               n.id === nodeId ? { ...n, parentId: undefined } : n
             ),
           }));
-          showToast('Nodo desacoplado del contenedor');
+          notify('Nodo desacoplado del contenedor', 'info');
         }}
         onUpdateEdge={(edgeId, patch) => {
           updateActiveGraph((prev) => ({
             ...prev,
-            edges: prev.edges.map((ed) =>
-              ed.id === edgeId ? { ...ed, ...patch } : ed
-            ),
+            edges: prev.edges.map((ed) => (ed.id === edgeId ? { ...ed, ...patch } : ed)),
           }));
         }}
         onReverseEdge={(edgeId) => {
@@ -1288,6 +1368,9 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         onPointerDown={handlePointerDownCanvas}
         onPointerMove={handlePointerMoveCanvas}
         onPointerUp={handlePointerUpCanvas}
+        onTouchStart={handleTouchStartCanvas}
+        onTouchMove={handleTouchMoveCanvas}
+        onTouchEnd={handleTouchEndCanvas}
         onDragOver={(e) => {
           e.preventDefault();
           e.dataTransfer.dropEffect = 'copy';
@@ -1302,24 +1385,53 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
             );
           }
         }}
-        className={`w-full h-full relative overflow-hidden ${
+        className={`w-full h-full relative overflow-hidden touch-none ${
           isPanning ? 'cursor-grabbing' : 'cursor-default'
         }`}
         style={{
           backgroundImage:
-            'radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px)',
+            'radial-gradient(color-mix(in srgb, var(--nx-outline) 25%, transparent) 1px, transparent 1px)',
           backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
           backgroundPosition: `${pan.x}px ${pan.y}px`,
         }}
       >
-        {/* World Transform Layer centered in viewport */}
+        {/* Empty State for blank diagram */}
+        {activeProject.nodes.length === 0 && (
+          <div
+            className="absolute inset-0 z-20 flex items-center justify-center p-6 pointer-events-auto"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-col items-center gap-3">
+              <EmptyState
+                illustration="mindmap"
+                title="Mapa mental listo para diseñar"
+                description="Agrega tu primer nodo central, carga una plantilla C4/ERD o deja que Nexus IA estructure la arquitectura por ti."
+                actionLabel="Añadir nodo inicial"
+                onAction={handleAddInitialRootNode}
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="auto_awesome"
+                onClick={() => {
+                  setAiError(null);
+                  setShowAiModal(true);
+                }}
+              >
+                Generar con IA
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* World Transform Layer */}
         <div
           className="absolute left-1/2 top-1/2 origin-center"
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
           }}
         >
-          {/* SVG Layer: Edges + Labels + Live Connection + Alignment Guides */}
+          {/* SVG Layer */}
           <svg
             className="overflow-visible pointer-events-none"
             width="1"
@@ -1327,64 +1439,19 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
             style={{ position: 'absolute', left: 0, top: 0, zIndex: 10 }}
           >
             <defs>
-              <marker
-                id="mk-filled-arrow"
-                markerWidth="10"
-                markerHeight="10"
-                refX="8.5"
-                refY="3.5"
-                orient="auto"
-              >
+              <marker id="mk-filled-arrow" markerWidth="10" markerHeight="10" refX="8.5" refY="3.5" orient="auto">
                 <path d="M0,0 L8.5,3.5 L0,7 Z" fill="#94a3b8" />
               </marker>
-              <marker
-                id="mk-filled-arrow-active"
-                markerWidth="10"
-                markerHeight="10"
-                refX="8.5"
-                refY="3.5"
-                orient="auto"
-              >
+              <marker id="mk-filled-arrow-active" markerWidth="10" markerHeight="10" refX="8.5" refY="3.5" orient="auto">
                 <path d="M0,0 L8.5,3.5 L0,7 Z" fill="#818cf8" />
               </marker>
-              <marker
-                id="mk-open-arrow"
-                markerWidth="10"
-                markerHeight="10"
-                refX="8.5"
-                refY="3.5"
-                orient="auto"
-              >
-                <path
-                  d="M0,0 L8,3.5 L0,7"
-                  fill="none"
-                  stroke="#94a3b8"
-                  strokeWidth="1.6"
-                />
+              <marker id="mk-open-arrow" markerWidth="10" markerHeight="10" refX="8.5" refY="3.5" orient="auto">
+                <path d="M0,0 L8,3.5 L0,7" fill="none" stroke="#94a3b8" strokeWidth="1.6" />
               </marker>
-              <marker
-                id="mk-hollow-triangle"
-                markerWidth="12"
-                markerHeight="12"
-                refX="10"
-                refY="5"
-                orient="auto"
-              >
-                <path
-                  d="M0,0 L10,5 L0,10 Z"
-                  fill="#090d16"
-                  stroke="#cbd5e1"
-                  strokeWidth="1.6"
-                />
+              <marker id="mk-hollow-triangle" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto">
+                <path d="M0,0 L10,5 L0,10 Z" style={{ fill: 'var(--nx-surface)' }} stroke="#94a3b8" strokeWidth="1.6" />
               </marker>
-              <marker
-                id="mk-diamond"
-                markerWidth="12"
-                markerHeight="12"
-                refX="11"
-                refY="5"
-                orient="auto"
-              >
+              <marker id="mk-diamond" markerWidth="12" markerHeight="12" refX="11" refY="5" orient="auto">
                 <path d="M0,5 L5,0 L10,5 L5,10 Z" fill="#94a3b8" />
               </marker>
             </defs>
@@ -1423,9 +1490,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
               if (!s || !t) return null;
               const { path, labelPoint } = computeEdgeGeometry(edge, s, t);
               const isSel = selectedEdgeId === edge.id;
-              const strokeColor = isSel
-                ? '#818cf8'
-                : edge.color || '#64748b';
+              const strokeColor = isSel ? '#818cf8' : edge.color || '#64748b';
 
               const markerId =
                 edge.markerEnd === 'none'
@@ -1442,7 +1507,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
 
               return (
                 <g key={edge.id} className="pointer-events-auto cursor-pointer">
-                  {/* Wide transparent hit area */}
                   <path
                     d={path}
                     fill="none"
@@ -1459,9 +1523,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
                     fill="none"
                     stroke={strokeColor}
                     strokeWidth={isSel ? 2.8 : 2}
-                    strokeDasharray={
-                      edge.lineStyle === 'dashed' ? '7 5' : undefined
-                    }
+                    strokeDasharray={edge.lineStyle === 'dashed' ? '7 5' : undefined}
                     markerEnd={markerId}
                     onPointerDown={(e) => {
                       e.stopPropagation();
@@ -1470,7 +1532,6 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
                     }}
                   />
 
-                  {/* Double label + Cardinality */}
                   {(edge.label || edge.techLabel || edge.cardinality) && (
                     <g
                       transform={`translate(${labelPoint.x}, ${labelPoint.y})`}
@@ -1481,41 +1542,40 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
                       }}
                     >
                       <rect
-                        x={-78}
-                        y={edge.techLabel ? -19 : -12}
-                        width={156}
-                        height={edge.techLabel ? 36 : 23}
+                        x={-82}
+                        y={edge.techLabel ? -20 : -13}
+                        width={164}
+                        height={edge.techLabel ? 38 : 25}
                         rx={8}
-                        fill="#0e1424"
-                        fillOpacity={0.94}
-                        stroke={isSel ? '#818cf8' : 'rgba(255,255,255,0.14)'}
+                        style={{
+                          fill: 'var(--nx-surface-container-high)',
+                          stroke: isSel ? 'var(--nx-primary)' : 'var(--nx-outline-variant)',
+                        }}
+                        fillOpacity={0.96}
                         strokeWidth={1}
                       />
                       {(edge.label || edge.cardinality) && (
                         <text
                           x={0}
-                          y={edge.techLabel ? -4 : 3}
+                          y={edge.techLabel ? -3 : 3.5}
                           textAnchor="middle"
-                          fill="#f8fafc"
-                          fontSize="10"
+                          style={{ fill: 'var(--nx-on-surface)' }}
+                          fontSize="11"
                           fontWeight="600"
                         >
-                          {[edge.label, edge.cardinality]
-                            .filter(Boolean)
-                            .join(' · ')
-                            .slice(0, 26)}
+                          {[edge.label, edge.cardinality].filter(Boolean).join(' · ').slice(0, 24)}
                         </text>
                       )}
                       {edge.techLabel && (
                         <text
                           x={0}
-                          y={11}
+                          y={12}
                           textAnchor="middle"
-                          fill="#7dd3fc"
-                          fontSize="9"
+                          style={{ fill: 'var(--nx-primary)' }}
+                          fontSize="11"
                           fontFamily="monospace"
                         >
-                          {edge.techLabel.slice(0, 26)}
+                          {edge.techLabel.slice(0, 24)}
                         </text>
                       )}
                     </g>
@@ -1553,8 +1613,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
                 isSearchMatch={match}
                 isDimmed={isSearching && !match}
                 isConnectingTarget={
-                  Boolean(connectingFrom) &&
-                  connectingFrom?.nodeId !== node.id
+                  Boolean(connectingFrom) && connectingFrom?.nodeId !== node.id
                 }
                 childCount={childCountMap.get(node.id) || 0}
                 onPointerDownNode={handlePointerDownNode}
@@ -1595,27 +1654,29 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         </div>
       </div>
 
-      {/* COMPACT FLOATING EDGE POPOVER MENU (when clicking an edge) */}
+      {/* COMPACT FLOATING EDGE POPOVER MENU */}
       {selectedEdge && selectedEdgePopoverPos && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
           style={{
-            left: `${typeof window !== 'undefined' ? Math.max(12, Math.min(selectedEdgePopoverPos.left, window.innerWidth - 332)) : selectedEdgePopoverPos.left}px`,
+            left: `${
+              typeof window !== 'undefined'
+                ? Math.max(12, Math.min(selectedEdgePopoverPos.left, window.innerWidth - 332))
+                : selectedEdgePopoverPos.left
+            }px`,
             top: `${selectedEdgePopoverPos.top}px`,
           }}
-          className="absolute z-40 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#0e1424]/95 backdrop-blur-2xl border border-indigo-400/40 shadow-2xl p-3 space-y-2.5 animate-fade-in"
+          className="absolute z-40 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-surface-container-high/95 backdrop-blur-2xl border border-primary/40 shadow-2xl p-3 space-y-2.5"
         >
-          <div className="flex items-center justify-between text-[11px] font-bold text-white">
+          <div className="flex items-center justify-between text-xs font-bold text-on-surface">
             <span className="flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[15px] text-indigo-400">
-                timeline
-              </span>
+              <span className="material-symbols-outlined text-[15px] text-primary">timeline</span>
               Configurar Conector
             </span>
             <button
               type="button"
               onClick={() => handleDeleteEdge(selectedEdge.id)}
-              className="text-rose-400 hover:text-rose-300 text-[10px] font-semibold"
+              className="text-danger hover:underline text-[11px] font-semibold cursor-pointer"
             >
               Eliminar
             </button>
@@ -1640,10 +1701,10 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
                     ),
                   }))
                 }
-                className={`py-1 rounded-lg text-[10px] font-semibold border ${
+                className={`py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                   selectedEdge.routing === r.id
-                    ? 'bg-indigo-500/25 border-indigo-400 text-white'
-                    : 'bg-white/5 border-white/10 text-slate-400'
+                    ? 'bg-primary-container border-primary text-primary'
+                    : 'bg-surface-container border-outline-variant/40 text-outline'
                 }`}
               >
                 {r.label}
@@ -1654,35 +1715,33 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
           <div className="grid grid-cols-2 gap-1.5">
             <input
               type="text"
+              aria-label="Etiqueta principal del conector"
               value={selectedEdge.label || ''}
               onChange={(e) =>
                 updateActiveGraph((prev) => ({
                   ...prev,
                   edges: prev.edges.map((ed) =>
-                    ed.id === selectedEdge.id
-                      ? { ...ed, label: e.target.value }
-                      : ed
+                    ed.id === selectedEdge.id ? { ...ed, label: e.target.value } : ed
                   ),
                 }))
               }
               placeholder="Etiqueta principal"
-              className="bg-[#161f36] text-white px-2.5 py-1.5 rounded-lg border border-white/10 text-[11px] outline-none"
+              className="bg-surface-container text-on-surface px-2.5 py-1.5 rounded-lg border border-outline-variant/40 text-[11px] outline-none"
             />
             <input
               type="text"
+              aria-label="Sub-etiqueta tecnológica"
               value={selectedEdge.techLabel || ''}
               onChange={(e) =>
                 updateActiveGraph((prev) => ({
                   ...prev,
                   edges: prev.edges.map((ed) =>
-                    ed.id === selectedEdge.id
-                      ? { ...ed, techLabel: e.target.value }
-                      : ed
+                    ed.id === selectedEdge.id ? { ...ed, techLabel: e.target.value } : ed
                   ),
                 }))
               }
               placeholder="[JSON / HTTPS]"
-              className="bg-[#161f36] text-sky-200 font-mono px-2.5 py-1.5 rounded-lg border border-white/10 text-[11px] outline-none"
+              className="bg-surface-container text-primary font-mono px-2.5 py-1.5 rounded-lg border border-outline-variant/40 text-[11px] outline-none"
             />
           </div>
 
@@ -1694,20 +1753,17 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
                   ...prev,
                   edges: prev.edges.map((ed) =>
                     ed.id === selectedEdge.id
-                      ? {
-                          ...ed,
-                          lineStyle:
-                            ed.lineStyle === 'dashed' ? 'solid' : 'dashed',
-                        }
+                      ? { ...ed, lineStyle: ed.lineStyle === 'dashed' ? 'solid' : 'dashed' }
                       : ed
                   ),
                 }))
               }
-              className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-semibold text-slate-200"
+              className="px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-highest border border-outline-variant/40 text-[11px] font-semibold text-on-surface cursor-pointer"
             >
               {selectedEdge.lineStyle === 'dashed' ? 'Discontinua' : 'Sólida'}
             </button>
             <select
+              aria-label="Punta del conector"
               value={selectedEdge.markerEnd}
               onChange={(e) =>
                 updateActiveGraph((prev) => ({
@@ -1719,7 +1775,7 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
                   ),
                 }))
               }
-              className="flex-1 bg-[#161f36] text-white px-2 py-1 rounded-lg border border-white/10 text-[10px] outline-none"
+              className="flex-1 bg-surface-container text-on-surface px-2 py-1.5 rounded-lg border border-outline-variant/40 text-[11px] outline-none"
             >
               <option value="filled_arrow">Flecha Rellena</option>
               <option value="arrow">Flecha Abierta</option>
@@ -1731,62 +1787,96 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         </div>
       )}
 
-      {/* BOTTOM ZOOM BAR (aligned cleanly next to left sidebar) */}
+      {/* COMPACT MOBILE BOTTOM TOOLBAR (<768px) */}
+      <div className="md:hidden fixed bottom-3 inset-x-3 z-40 flex items-center justify-around gap-1 px-2 py-1.5 rounded-2xl bg-surface-container-high/95 backdrop-blur-2xl border border-outline-variant/40 shadow-2xl">
+        <button
+          type="button"
+          onClick={() => setIsLibraryOpen((v) => !v)}
+          className={`min-h-[44px] flex-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+            isLibraryOpen ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[18px]">widgets</span>
+          <span>Formas</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowTemplatesModal(true)}
+          className="min-h-[44px] flex-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-on-surface-variant cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[18px]">dashboard_customize</span>
+          <span>Plantillas</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleAutoLayout}
+          className="min-h-[44px] flex-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-on-surface-variant cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[18px]">account_tree</span>
+          <span>Ordenar</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleFitScreen}
+          className="min-h-[44px] flex-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-primary cursor-pointer"
+        >
+          <span className="material-symbols-outlined text-[18px]">fit_screen</span>
+          <span>Ajustar</span>
+        </button>
+      </div>
+
+      {/* BOTTOM ZOOM BAR (Desktop/Tablet) */}
       <div
-        className={`absolute bottom-3 sm:bottom-4 z-30 flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-[#0e1424]/92 backdrop-blur-2xl border border-white/10 shadow-2xl transition-all ${
-          isLibraryOpen ? 'left-3 md:left-[17.5rem]' : 'left-3 sm:left-4'
+        className={`hidden md:flex absolute bottom-4 z-30 items-center gap-1 px-2 py-1.5 rounded-2xl bg-surface-container-high/95 backdrop-blur-2xl border border-outline-variant/40 shadow-xl transition-all ${
+          isLibraryOpen ? 'left-[17.5rem]' : 'left-4'
         }`}
       >
         <button
           type="button"
-          onClick={() =>
-            setZoom((z) => Number(Math.max(0.35, z - 0.1).toFixed(2)))
-          }
-          className="w-7 h-7 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center"
+          onClick={() => setZoom((z) => Number(Math.max(0.35, z - 0.1).toFixed(2)))}
+          className="w-8 h-8 rounded-lg hover:bg-surface-container-highest text-outline hover:text-on-surface flex items-center justify-center cursor-pointer"
           title="Alejar"
+          aria-label="Alejar zoom"
         >
           <span className="material-symbols-outlined text-[16px]">remove</span>
         </button>
-        <span className="px-2 text-xs font-mono font-semibold text-white min-w-[46px] text-center">
+        <span className="px-2 text-xs font-mono font-semibold text-on-surface min-w-[46px] text-center">
           {Math.round(zoom * 100)}%
         </span>
         <button
           type="button"
-          onClick={() =>
-            setZoom((z) => Number(Math.min(2.0, z + 0.1).toFixed(2)))
-          }
-          className="w-7 h-7 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center"
+          onClick={() => setZoom((z) => Number(Math.min(2.0, z + 0.1).toFixed(2)))}
+          className="w-8 h-8 rounded-lg hover:bg-surface-container-highest text-outline hover:text-on-surface flex items-center justify-center cursor-pointer"
           title="Acercar"
+          aria-label="Acercar zoom"
         >
           <span className="material-symbols-outlined text-[16px]">add</span>
         </button>
-        <div className="w-px h-4 bg-white/10 mx-1" />
+        <div className="w-px h-4 bg-outline-variant/40 mx-1" />
         <button
           type="button"
           onClick={handleFitScreen}
-          className="px-2 py-1 rounded-lg hover:bg-white/10 text-[11px] font-semibold text-slate-300 hover:text-white flex items-center gap-1 whitespace-nowrap"
+          className="px-2.5 py-1.5 rounded-lg hover:bg-surface-container-highest text-xs font-semibold text-on-surface flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           title="Ajustar diagrama a la pantalla"
         >
-          <span className="material-symbols-outlined text-[15px]">
-            fit_screen
-          </span>
-          <span className="hidden sm:inline">Ajustar</span>
+          <span className="material-symbols-outlined text-[15px] text-primary">fit_screen</span>
+          <span>Ajustar a pantalla</span>
         </button>
       </div>
 
       {/* BOTTOM-RIGHT RADAR MINI-MAP */}
       <div
         onPointerDown={(e) => e.stopPropagation()}
-        className="hidden sm:flex absolute bottom-4 right-4 z-30 w-56 h-40 rounded-2xl bg-[#0e1424]/92 backdrop-blur-2xl border border-white/10 shadow-2xl overflow-hidden flex-col"
+        className="hidden sm:flex absolute bottom-4 right-4 z-30 w-56 h-40 rounded-2xl bg-surface-container-high/95 backdrop-blur-2xl border border-outline-variant/40 shadow-2xl overflow-hidden flex-col"
       >
-        <div className="px-3 py-1.5 border-b border-white/10 flex items-center justify-between text-[10px] font-mono text-slate-400">
+        <div className="px-3 py-1.5 border-b border-outline-variant/30 flex items-center justify-between text-[11px] font-mono text-outline">
           <span className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse" />
             RADAR MAPA
           </span>
           <span>{activeProject.nodes.length} nodos</span>
         </div>
-        <div className="relative flex-1 bg-[#080c15]">
+        <div className="relative flex-1 bg-surface-container-low">
           <svg
             viewBox={`${minimapBounds.minX} ${minimapBounds.minY} ${minimapBounds.width} ${minimapBounds.height}`}
             className="w-full h-full"
@@ -1857,22 +1947,70 @@ export const MindmapScreen: React.FC<MindmapScreenProps> = () => {
         onClose={() => setShowMermaidModal(false)}
         onCopy={async () => {
           await navigator.clipboard.writeText(mermaidCode);
-          showToast('Código Mermaid copiado al portapapeles');
+          notify('Código Mermaid copiado al portapapeles', 'success');
         }}
         onDownload={() => {
-          const blob = new Blob([mermaidCode], {
-            type: 'text/plain;charset=utf-8',
-          });
+          const blob = new Blob([mermaidCode], { type: 'text/plain;charset=utf-8' });
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
           link.href = url;
-          link.download = `${activeProject.title
-            .toLowerCase()
-            .replace(/\s+/g, '_')}.mmd`;
+          link.download = `${activeProject.title.toLowerCase().replace(/\s+/g, '_')}.mmd`;
           link.click();
           URL.revokeObjectURL(url);
-          showToast('Archivo .mmd descargado');
+          notify('Archivo .mmd descargado', 'success');
         }}
+      />
+
+      {/* Confirm Delete Node */}
+      <ConfirmDialog
+        open={Boolean(pendingDeleteNodeId)}
+        onClose={() => setPendingDeleteNodeId(null)}
+        onConfirm={() => {
+          if (pendingDeleteNodeId) {
+            executeDeleteNode(pendingDeleteNodeId);
+            setPendingDeleteNodeId(null);
+          }
+        }}
+        title="¿Eliminar nodo del diagrama?"
+        description="El nodo y sus conectores vinculados se eliminarán. Podrás deshacer esta acción durante 5 segundos."
+        confirmLabel="Eliminar"
+        variant="danger"
+      />
+
+      {/* Confirm Clear Canvas */}
+      <ConfirmDialog
+        open={confirmClearCanvas}
+        onClose={() => setConfirmClearCanvas(false)}
+        onConfirm={() => {
+          const snapshotBefore: GraphSnapshot = {
+            nodes: activeProject.nodes,
+            edges: activeProject.edges,
+          };
+          updateActiveGraph(() => ({ nodes: [], edges: [] }));
+          setSelectedNodeId(null);
+          setSelectedEdgeId(null);
+          setConfirmClearCanvas(false);
+          showToast({
+            message: 'Lienzo vaciado',
+            variant: 'info',
+            durationMs: 5000,
+            undoLabel: 'Deshacer',
+            onUndo: () => {
+              setProjects((prev) =>
+                prev.map((p) =>
+                  p.id === activeProjectId
+                    ? { ...p, nodes: snapshotBefore.nodes, edges: snapshotBefore.edges }
+                    : p
+                )
+              );
+              setPast((p) => p.slice(0, -1));
+            },
+          });
+        }}
+        title="¿Vaciar todo el diagrama?"
+        description="Se eliminarán todos los nodos y conexiones del proyecto actual. Podrás restaurarlos con Deshacer."
+        confirmLabel="Vaciar lienzo"
+        variant="danger"
       />
     </div>
   );

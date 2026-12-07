@@ -1,9 +1,34 @@
-import React, { useState } from 'react';
-import { ScreenId, KanbanTask } from '../types';
+import React, { useEffect, useState } from 'react';
+import { ScreenId, KanbanTask, CalendarEvent } from '../types';
+import { Button, Badge, Card, EmptyState, MessageSkeleton, Modal } from '../components/ui';
+import { useToast } from '../contexts/ToastContext';
+import { getTodayISO, formatShortDueDate, resolveDateISOToDay, getToday } from '../utils/dates';
+import { getDate } from 'date-fns';
 
 interface AssistantScreenProps {
   onNavigate: (screen: ScreenId) => void;
+  kanbanTasks?: KanbanTask[];
+  calendarEvents?: CalendarEvent[];
+  onAddTask?: (task: Omit<KanbanTask, 'id'>) => void;
+  onAddEvent?: (event: Omit<CalendarEvent, 'id'>) => void;
+  onUpdateTask?: (task: KanbanTask) => void;
   onApplyKanbanBoard?: (tasks: Partial<KanbanTask>[]) => void;
+}
+
+interface ProposedAction {
+  id: string;
+  type: 'create_task' | 'move_task' | 'create_event' | 'summarize';
+  label: string;
+  title?: string;
+  taskCode?: string;
+  column?: KanbanTask['column'];
+  priority?: KanbanTask['priority'];
+  dueDate?: string;
+  tags?: string[];
+  dateISO?: string;
+  startTime?: string;
+  endTime?: string;
+  status?: 'pending' | 'confirmed' | 'dismissed';
 }
 
 interface Message {
@@ -11,45 +36,63 @@ interface Message {
   sender: 'user' | 'ai';
   text: string;
   time: string;
+  bullets?: string[];
   hasPreview?: boolean;
+  actions?: ProposedAction[];
   meta?: string;
+  errorRetryPrompt?: string;
+  animateTypewriter?: boolean;
 }
+
+const TypewriterBlock: React.FC<{ text: string; animate?: boolean }> = ({ text, animate }) => {
+  const [len, setLen] = useState(animate ? 0 : text.length);
+
+  useEffect(() => {
+    if (!animate) {
+      setLen(text.length);
+      return;
+    }
+    setLen(0);
+    const step = Math.max(3, Math.ceil(text.length / 28));
+    const timer = window.setInterval(() => {
+      setLen((prev) => {
+        const next = prev + step;
+        if (next >= text.length) {
+          window.clearInterval(timer);
+          return text.length;
+        }
+        return next;
+      });
+    }, 16);
+    return () => window.clearInterval(timer);
+  }, [text, animate]);
+
+  return <p className="whitespace-pre-wrap leading-relaxed">{text.slice(0, len)}</p>;
+};
 
 export const AssistantScreen: React.FC<AssistantScreenProps> = ({
   onNavigate,
+  kanbanTasks = [],
+  calendarEvents = [],
+  onAddTask,
+  onAddEvent,
+  onUpdateTask,
   onApplyKanbanBoard,
 }) => {
-  const [selectedModel, setSelectedModel] = useState<'claude' | 'gpt4o' | 'local'>('claude');
+  const { showToast } = useToast();
+  const [responseStyle, setResponseStyle] = useState<'Equilibrado' | 'Ejecutivo' | 'Técnico'>('Equilibrado');
   const [inputText, setInputText] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
-      sender: 'user',
-      text: 'Crea un tablero Kanban con 4 columnas y 5 tareas para la fase de arquitectura del sistema.',
-      time: '10:42 AM',
-    },
-    {
-      id: '2',
       sender: 'ai',
-      text: '¡Entendido! He diseñado la estructura del tablero Kanban optimizada para la fase de arquitectura, distribuyendo las prioridades y estimaciones de esfuerzo según el backlog del sprint.',
-      time: '10:42 AM',
+      text: 'Soy Nexus AI Copilot conectado con Gemini. Puedo analizar tu tablero Kanban, detectar cuellos de botella, redactar minutas y proponerte tareas o eventos listos para confirmar.',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       hasPreview: true,
-      meta: 'Generación Completada • 0.84s',
-    },
-    {
-      id: '3',
-      sender: 'user',
-      text: '¿Puedes añadir estimaciones de tiempo a cada tarjeta?',
-      time: '10:43 AM',
-    },
-    {
-      id: '4',
-      sender: 'ai',
-      text: '¡Actualizado de inmediato! He recalculado la capacidad y sumado los tiempos estimados a cada tarjeta visual, con un total acumulado de 35 horas. He sincronizado la previsualización superior con estos nuevos parámetros.',
-      time: '10:43 AM',
-      meta: 'Autoguardado en workspace • Hash #NB-ARC-892',
+      meta: 'Gemini Engine Activo',
     },
   ]);
 
@@ -62,7 +105,7 @@ export const AssistantScreen: React.FC<AssistantScreenProps> = ({
       tags: ['PostgreSQL'],
       timeEstimate: '6h',
       subtasks: { completed: 0, total: 3 },
-      assignee: { name: 'Juan Martínez', avatarLetter: 'J', avatarColor: '#3B82F6' },
+      assignee: { name: 'Juan Martínez', avatarLetter: 'JM', avatarColor: '#3B82F6' },
     },
     {
       code: 'NEX-302',
@@ -72,7 +115,7 @@ export const AssistantScreen: React.FC<AssistantScreenProps> = ({
       tags: ['Performance'],
       timeEstimate: '4h',
       subtasks: { completed: 0, total: 2 },
-      assignee: { name: 'Carlos Ramos', avatarLetter: 'C', avatarColor: '#8B5CF6' },
+      assignee: { name: 'Carlos Ramos', avatarLetter: 'CR', avatarColor: '#8B5CF6' },
     },
     {
       code: 'NEX-303',
@@ -82,723 +125,525 @@ export const AssistantScreen: React.FC<AssistantScreenProps> = ({
       tags: ['Realtime'],
       timeEstimate: '12h',
       subtasks: { completed: 1, total: 4 },
-      assignee: { name: 'María Gómez', avatarLetter: 'M', avatarColor: '#EC4899' },
-    },
-    {
-      code: 'NEX-304',
-      title: 'Mapeo de endpoints GraphQL',
-      column: 'review',
-      priority: 'Media',
-      tags: ['API Schema'],
-      timeEstimate: '5h',
-      subtasks: { completed: 2, total: 2 },
-      assignee: { name: 'Sarah Chen', avatarLetter: 'S', avatarColor: '#10B981' },
-    },
-    {
-      code: 'NEX-305',
-      title: 'Definición de modelos C4',
-      column: 'done',
-      priority: 'Normal',
-      tags: ['Docu'],
-      timeEstimate: '8h',
-      subtasks: { completed: 3, total: 3 },
-      assignee: { name: 'Juan Martínez', avatarLetter: 'J', avatarColor: '#3B82F6' },
+      assignee: { name: 'María Gómez', avatarLetter: 'MG', avatarColor: '#EC4899' },
     },
   ];
 
-  const handleSendMessage = (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (!inputText.trim()) return;
+  const sendToGemini = async (prompt: string, appendUser: boolean) => {
+    if (!prompt.trim() || isGenerating) return;
+    const timeLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-    const userMsg: Message = {
-      id: Date.now().toString(),
-      sender: 'user',
-      text: inputText,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
+    if (appendUser) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `u-${Date.now()}`,
+          sender: 'user',
+          text: prompt,
+          time: timeLabel,
+        },
+      ]);
+    }
 
-    setMessages((prev) => [...prev, userMsg]);
-    const prompt = inputText;
-    setInputText('');
     setIsGenerating(true);
+    try {
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: prompt,
+          history: messages.slice(-6).map((m) => ({ sender: m.sender, text: m.text })),
+          contextScope: 'Central',
+          responseMode: responseStyle,
+          context: {
+            todayISO: getTodayISO(),
+            tasks: kanbanTasks,
+            events: calendarEvents,
+          },
+        }),
+      });
 
-    setTimeout(() => {
-      let aiResponseText = `Procesé tu solicitud "${prompt}". He analizado el grafo de dependencias de NexusBoard y actualizado los diagramas contextuales.`;
-      if (prompt.toLowerCase().includes('kanban')) {
-        aiResponseText = `He recalculado el tablero y optimizado la carga de trabajo del sprint. Las 5 tareas de arquitectura están listas para desplegarse.`;
-      } else if (prompt.toLowerCase().includes('resumen')) {
-        aiResponseText = `Minuta del día generada: 4 hitos cubiertos, 1 bloqueo en auth resuelto temporalmente y sincronización de WebSockets programada a 60 FPS.`;
-      } else if (prompt.toLowerCase().includes('mindmap')) {
-        aiResponseText = `Se han añadido 4 ramas conceptuales adicionales en el módulo de Mapas Mentales.`;
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'Error interno consultando a Nexus AI');
       }
 
-      const aiMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        sender: 'ai',
-        text: aiResponseText,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        meta: 'Generación Completada • Inferencia 128 tok/s',
-      };
-      setMessages((prev) => [...prev, aiMsg]);
+      const actions: ProposedAction[] = Array.isArray(data.actions)
+        ? data.actions.map((a: any, i: number) => ({
+            ...a,
+            id: `asst-act-${Date.now()}-${i}`,
+            status: 'pending',
+          }))
+        : [];
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ai-${Date.now()}`,
+          sender: 'ai',
+          text: data.reply,
+          bullets: Array.isArray(data.bullets) && data.bullets.length > 0 ? data.bullets : undefined,
+          actions: actions.length > 0 ? actions : undefined,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          meta: `Gemini · Estilo ${responseStyle}`,
+          animateTypewriter: true,
+        },
+      ]);
+    } catch (err: any) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          sender: 'ai',
+          text: err?.message || 'No se pudo completar la consulta con Nexus AI.',
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          meta: 'Error de respuesta',
+          errorRetryPrompt: prompt,
+        },
+      ]);
+    } finally {
       setIsGenerating(false);
-    }, 800);
+    }
+  };
+
+  const handleSendMessage = (e?: React.FormEvent, overridePrompt?: string) => {
+    e?.preventDefault();
+    const prompt = (overridePrompt ?? inputText).trim();
+    if (!prompt) return;
+    setInputText('');
+    sendToGemini(prompt, true);
+  };
+
+  const handleConfirmAction = (msgId: string, act: ProposedAction) => {
+    if (act.type === 'create_task' && onAddTask) {
+      onAddTask({
+        code: `NEX-${Math.floor(540 + Math.random() * 400)}`,
+        title: act.title || act.label,
+        description: 'Creada desde Nexus AI Copilot',
+        column: act.column || 'todo',
+        priority: act.priority || 'Alta',
+        tags: act.tags && act.tags.length > 0 ? act.tags : ['IA Copilot'],
+        subtasks: { completed: 0, total: 2 },
+        assignee: { name: 'Juan Martínez', avatarLetter: 'JM', avatarColor: '#3B82F6' },
+        dueDate: act.dueDate || formatShortDueDate(1),
+      });
+      showToast(`Tarea "${act.title || act.label}" creada en Kanban`, 'success');
+    } else if (act.type === 'move_task' && onUpdateTask) {
+      const target = kanbanTasks.find(
+        (t) =>
+          (act.taskCode && t.code.toLowerCase() === act.taskCode.toLowerCase()) ||
+          (act.title && t.title.toLowerCase().includes(act.title.toLowerCase()))
+      );
+      if (target) {
+        onUpdateTask({
+          ...target,
+          column: act.column || target.column,
+          priority: act.priority || target.priority,
+        });
+        showToast(`${target.code} actualizado en Kanban`, 'success');
+      } else {
+        showToast('No se encontró esa tarea en el tablero actual.', 'warning');
+      }
+    } else if (act.type === 'create_event' && onAddEvent) {
+      const targetDay = resolveDateISOToDay(act.dateISO) ?? getDate(getToday());
+      onAddEvent({
+        title: act.title || act.label,
+        time: `${act.startTime || '11:00'} - ${act.endTime || '11:45'}`,
+        startTime: act.startTime || '11:00',
+        endTime: act.endTime || '11:45',
+        day: targetDay,
+        type: 'nexus_core',
+        source: 'nexus_core',
+        categoryLabel: 'Nexus AI',
+      });
+      showToast(`Evento "${act.title || act.label}" agregado a Agenda`, 'success');
+    }
+
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId
+          ? {
+              ...m,
+              actions: m.actions?.map((a) => (a.id === act.id ? { ...a, status: 'confirmed' } : a)),
+            }
+          : m
+      )
+    );
+  };
+
+  const handleDismissAction = (msgId: string, actionId: string) => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId
+          ? {
+              ...m,
+              actions: m.actions?.map((a) => (a.id === actionId ? { ...a, status: 'dismissed' } : a)),
+            }
+          : m
+      )
+    );
   };
 
   const handleApplyToKanban = () => {
-    if (onApplyKanbanBoard) {
-      onApplyKanbanBoard(proposedTasks);
-    }
+    onApplyKanbanBoard?.(proposedTasks);
+    showToast('Plantilla de arquitectura añadida al tablero Kanban', 'success');
     onNavigate('kanban');
   };
 
-  return (
-    <div className="flex flex-col w-full pb-16">
-      <div className="relative w-full p-3.5 sm:p-space-lg flex flex-col gap-4 sm:gap-space-lg">
-        {/* Ambient Glow Backdrops */}
-        <div className="absolute -top-24 right-1/4 w-96 h-96 bg-primary-container/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute top-1/2 left-10 w-80 h-80 bg-tertiary-container/10 rounded-full blur-3xl pointer-events-none"></div>
+  const handleCopy = (id: string, text: string) => {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1500);
+  };
 
-        {/* Top Workspace Status Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-space-md bg-surface-container-low/80 backdrop-blur-md p-3.5 sm:p-space-md rounded-xl shadow-md border border-outline-variant/15">
-          <div className="flex items-center gap-3 sm:gap-space-md min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary-container to-secondary-container flex items-center justify-center text-on-primary shadow-lg shadow-primary-container/20 shrink-0">
+  return (
+    <div className="flex flex-col w-full pb-24">
+      <div className="relative w-full p-4 sm:p-6 flex flex-col gap-5 max-w-7xl mx-auto">
+        {/* Header Bar */}
+        <Card className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
               <span className="material-symbols-outlined text-[22px]">smart_toy</span>
             </div>
-            <div className="flex flex-col min-w-0">
-              <div className="flex flex-wrap items-center gap-space-xs">
-                <h1 className="font-headline-md text-title-md text-on-surface tracking-tight font-semibold">
-                  Nexus AI Copilot
-                </h1>
-                <span className="px-space-xs py-0.5 rounded-full bg-tertiary-container text-on-tertiary-container font-label-sm text-label-sm flex items-center gap-1 font-semibold whitespace-nowrap shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-tertiary animate-ping"></span>
-                  Deep Focus Engine v4.5 Activo
-                </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="nx-h3 text-on-surface font-semibold">Nexus AI Copilot</h1>
+                <Badge variant="success" dot>Gemini Conectado</Badge>
               </div>
-              <p className="font-body-md text-code-sm text-outline">
-                Orquestador de agentes autónomos, síntesis contextual y generación de artefactos espaciales
+              <p className="text-xs text-outline truncate">
+                Orquestador contextual sincronizado con {kanbanTasks.length} tareas y {calendarEvents.length} eventos
               </p>
             </div>
           </div>
 
-          {/* Model Switcher & Control Pills */}
-          <div className="flex items-center gap-space-xs max-w-full">
-            <div className="flex items-center bg-surface-container-highest p-1 rounded-lg border border-outline-variant/20 overflow-x-auto max-w-full">
+          <div className="flex items-center gap-1.5 bg-surface-container p-1 rounded-xl border border-outline-variant/30 overflow-x-auto">
+            {(['Equilibrado', 'Ejecutivo', 'Técnico'] as const).map((style) => (
               <button
-                className={`px-space-sm py-1 rounded font-label-md text-label-md font-semibold flex items-center gap-1 transition-all whitespace-nowrap shrink-0 ${
-                  selectedModel === 'claude'
-                    ? 'bg-surface-container text-primary shadow-sm'
-                    : 'text-outline hover:text-on-surface'
-                }`}
+                key={style}
                 type="button"
-                onClick={() => setSelectedModel('claude')}
-              >
-                <span className="material-symbols-outlined text-[15px]">neurology</span>
-                Claude 3.5 Sonnet
-              </button>
-              <button
-                className={`px-space-sm py-1 rounded font-label-md text-label-md flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
-                  selectedModel === 'gpt4o'
-                    ? 'bg-surface-container text-primary shadow-sm font-semibold'
-                    : 'text-outline hover:text-on-surface'
+                onClick={() => setResponseStyle(style)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  responseStyle === style
+                    ? 'bg-primary text-on-primary shadow-sm'
+                    : 'text-on-surface-variant hover:text-on-surface'
                 }`}
-                type="button"
-                onClick={() => setSelectedModel('gpt4o')}
               >
-                <span className="material-symbols-outlined text-[15px]">bolt</span>
-                GPT-4o Omniflow
+                {style}
               </button>
-              <button
-                className={`px-space-sm py-1 rounded font-label-md text-label-md flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
-                  selectedModel === 'local'
-                    ? 'bg-surface-container text-primary shadow-sm font-semibold'
-                    : 'text-outline hover:text-on-surface'
-                }`}
-                type="button"
-                onClick={() => setSelectedModel('local')}
-              >
-                <span className="material-symbols-outlined text-[15px]">arrow_upload_ready</span>
-                Nexus Core Local
-              </button>
-            </div>
-            <button
-              className="w-8 h-8 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant flex items-center justify-center transition-colors border border-outline-variant/20 shrink-0"
-              title="Ajustes de Inferencia"
-              type="button"
-            >
-              <span className="material-symbols-outlined text-[18px]">tune</span>
-            </button>
+            ))}
           </div>
-        </div>
+        </Card>
 
-        {/* 2-Column Split Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-space-lg items-start">
-          {/* Left Column: Main Interactive Conversation Stream (8 cols) */}
-          <div className="lg:col-span-8 flex flex-col gap-space-lg">
-            {/* Conversation Thread Card */}
-            <div className="flex flex-col gap-space-lg bg-surface-container/60 backdrop-blur-xl p-3.5 sm:p-space-lg rounded-xl shadow-xl min-h-[420px] sm:min-h-[520px] border border-outline-variant/15">
-              {/* Context Overline Indicator */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-space-xs border-b border-outline-variant/10">
-                <div className="flex items-center gap-space-xs min-w-0">
-                  <span className="material-symbols-outlined text-outline text-[16px] shrink-0">history</span>
-                  <span className="font-label-sm text-label-sm uppercase tracking-wider text-outline font-semibold truncate">
-                    Hilo de Trabajo: Fase 2 - Arquitectura NexusBoard Core
-                  </span>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Conversation Column */}
+          <div className="lg:col-span-8 flex flex-col gap-4">
+            <Card className="flex flex-col gap-4 min-h-[460px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-outline-variant/20">
+                <div className="flex items-center gap-2 text-xs text-outline font-semibold uppercase tracking-wider">
+                  <span className="material-symbols-outlined text-[16px]">history</span>
+                  <span>Sesión Activa · NexusBoard Core</span>
                 </div>
-                <span className="font-code-sm text-code-sm text-outline">
-                  Contexto: 14.8k tokens cargados (92% disponible)
+                <span className="nx-mono text-outline">
+                  {kanbanTasks.filter((t) => t.column !== 'done').length} tareas abiertas
                 </span>
               </div>
 
-              {/* Message History */}
-              {messages.map((msg) => (
-                <div key={msg.id} className="w-full">
-                  {msg.sender === 'user' ? (
-                    <div className="flex items-start justify-end gap-space-sm">
-                      <div className="flex flex-col items-end max-w-xl">
-                        <div className="flex items-center gap-space-xs mb-1">
-                          <span className="font-label-sm text-label-sm text-outline">Tú</span>
-                          <span className="font-code-sm text-code-sm text-outline/70">{msg.time}</span>
-                        </div>
-                        <div className="p-space-md rounded-2xl rounded-tr-none bg-surface-container-highest text-on-surface font-body-md text-body-md shadow-md border border-outline-variant/15">
-                          {msg.text}
-                        </div>
-                      </div>
-                      <div className="w-8 h-8 rounded-full bg-secondary-container flex items-center justify-center text-on-secondary font-label-md text-label-md font-bold mt-1 shadow-sm">
-                        TÚ
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-start gap-space-sm">
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-primary-container to-tertiary-container flex items-center justify-center text-on-primary-container shadow-md shadow-primary-container/30 mt-1">
-                        <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
-                      </div>
-                      <div className="flex flex-col gap-space-md max-w-full flex-1">
-                        <div className="flex items-center gap-space-xs">
-                          <span className="font-label-md text-label-md font-semibold text-primary">Nexus AI</span>
-                          {msg.meta && (
-                            <span className="px-space-xs py-0.2 rounded bg-surface-container-high text-tertiary font-code-sm text-code-sm">
-                              {msg.meta}
-                            </span>
-                          )}
-                          <span className="font-code-sm text-code-sm text-outline/70">{msg.time}</span>
-                        </div>
-
-                        {/* AI Natural Language Response */}
-                        <div className="p-space-md rounded-2xl rounded-tl-none bg-surface-container-low text-on-surface font-body-md text-body-md shadow-inner flex flex-col gap-space-xs border border-outline-variant/15">
-                          <p>{msg.text}</p>
-
-                          {/* Accordion: Reasoning trace */}
-                          <div className="mt-space-xs p-space-xs rounded bg-surface-container-lowest/60 text-outline font-code-sm text-code-sm flex items-center justify-between border border-outline-variant/10">
-                            <span className="flex items-center gap-1">
-                              <span className="material-symbols-outlined text-[14px] text-tertiary">check_circle</span>
-                              Razonamiento: Mapeo de dependencias de flujo CRDT y WebSockets pre-configurados.
-                            </span>
-                            <button className="hover:text-on-surface transition-colors flex items-center gap-0.5">
-                              Detalles <span className="material-symbols-outlined text-[14px]">expand_more</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Interactive Preview Card: Kanban Artifact */}
-                        {msg.hasPreview && (
-                          <div className="bg-surface-container-lowest rounded-xl p-space-md shadow-2xl relative overflow-hidden flex flex-col gap-space-md border border-outline-variant/20">
-                            <div className="absolute -top-12 -right-12 w-48 h-48 bg-primary/10 rounded-full blur-2xl pointer-events-none"></div>
-
-                            {/* Preview Header Bar */}
-                            <div className="flex items-center justify-between pb-space-xs border-b border-outline-variant/10">
-                              <div className="flex items-center gap-space-sm">
-                                <div className="w-7 h-7 rounded-lg bg-surface-container-high flex items-center justify-center text-primary">
-                                  <span className="material-symbols-outlined text-[18px]">view_kanban</span>
-                                </div>
-                                <div>
-                                  <h4 className="font-title-md text-title-md text-on-surface font-semibold">
-                                    Tablero Propuesto: Arquitectura NexusBoard Core
-                                  </h4>
-                                  <p className="font-body-md text-code-sm text-outline">
-                                    Espacio asignado: Core Product Lab • 4 Columnas • 5 Tarjetas
-                                  </p>
-                                </div>
-                              </div>
-                              <span className="px-space-xs py-0.5 rounded bg-surface-container-high text-primary font-code-sm text-code-sm uppercase tracking-wider font-semibold">
-                                Previsualización Live
-                              </span>
-                            </div>
-
-                            {/* Mini Kanban Board Mockup (4 Columns) */}
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-space-sm">
-                              {/* Col 1: Por Hacer */}
-                              <div className="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-space-xs border border-outline-variant/10">
-                                <div className="flex items-center justify-between pb-1">
-                                  <span className="font-label-sm text-label-sm uppercase tracking-wide text-outline font-semibold">
-                                    Por Hacer
-                                  </span>
-                                  <span className="w-5 h-5 rounded-full bg-surface-container-high text-outline text-code-sm font-code-sm flex items-center justify-center font-bold">
-                                    2
-                                  </span>
-                                </div>
-                                <div className="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1">
-                                  <span className="font-label-md text-label-md text-on-surface font-medium leading-tight">
-                                    Diseño de schema de datos
-                                  </span>
-                                  <div className="flex items-center justify-between mt-1">
-                                    <span className="px-1.5 py-0.5 rounded bg-secondary-container text-on-secondary-container font-code-sm text-code-sm">
-                                      PostgreSQL
-                                    </span>
-                                    <span className="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
-                                      <span className="material-symbols-outlined text-[12px]">schedule</span> 6h
-                                    </span>
-                                  </div>
-                                </div>
-                                <div className="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1">
-                                  <span className="font-label-md text-label-md text-on-surface font-medium leading-tight">
-                                    Benchmark de latencia Sync
-                                  </span>
-                                  <div className="flex items-center justify-between mt-1">
-                                    <span className="px-1.5 py-0.5 rounded bg-surface-container-highest text-outline font-code-sm text-code-sm">
-                                      Performance
-                                    </span>
-                                    <span className="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
-                                      <span className="material-symbols-outlined text-[12px]">schedule</span> 4h
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Col 2: En Proceso */}
-                              <div className="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-space-xs border border-outline-variant/10">
-                                <div className="flex items-center justify-between pb-1">
-                                  <span className="font-label-sm text-label-sm uppercase tracking-wide text-primary font-semibold">
-                                    En Proceso
-                                  </span>
-                                  <span className="w-5 h-5 rounded-full bg-primary/20 text-primary text-code-sm font-code-sm flex items-center justify-center font-bold">
-                                    1
-                                  </span>
-                                </div>
-                                <div className="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1">
-                                  <span className="font-label-md text-label-md text-on-surface font-medium leading-tight">
-                                    Setup de WebSockets CRDT
-                                  </span>
-                                  <div className="flex items-center justify-between mt-1">
-                                    <span className="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-code-sm text-code-sm font-semibold">
-                                      Realtime
-                                    </span>
-                                    <span className="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
-                                      <span className="material-symbols-outlined text-[12px]">schedule</span> 12h
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Col 3: En Review */}
-                              <div className="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-space-xs border border-outline-variant/10">
-                                <div className="flex items-center justify-between pb-1">
-                                  <span className="font-label-sm text-label-sm uppercase tracking-wide text-outline font-semibold">
-                                    En Review
-                                  </span>
-                                  <span className="w-5 h-5 rounded-full bg-surface-container-high text-outline text-code-sm font-code-sm flex items-center justify-center font-bold">
-                                    1
-                                  </span>
-                                </div>
-                                <div className="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1">
-                                  <span className="font-label-md text-label-md text-on-surface font-medium leading-tight">
-                                    Mapeo de endpoints GraphQL
-                                  </span>
-                                  <div className="flex items-center justify-between mt-1">
-                                    <span className="px-1.5 py-0.5 rounded bg-surface-container-highest text-outline font-code-sm text-code-sm">
-                                      API Schema
-                                    </span>
-                                    <span className="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
-                                      <span className="material-symbols-outlined text-[12px]">schedule</span> 5h
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Col 4: Listo */}
-                              <div className="bg-surface-container-low p-space-sm rounded-lg flex flex-col gap-space-xs border border-outline-variant/10">
-                                <div className="flex items-center justify-between pb-1">
-                                  <span className="font-label-sm text-label-sm uppercase tracking-wide text-tertiary font-semibold">
-                                    Listo
-                                  </span>
-                                  <span className="w-5 h-5 rounded-full bg-tertiary-container/30 text-tertiary text-code-sm font-code-sm flex items-center justify-center font-bold">
-                                    1
-                                  </span>
-                                </div>
-                                <div className="bg-surface-container p-space-xs rounded shadow-sm flex flex-col gap-1">
-                                  <span className="font-label-md text-label-md text-on-surface font-medium leading-tight">
-                                    Definición de modelos C4
-                                  </span>
-                                  <div className="flex items-center justify-between mt-1">
-                                    <span className="px-1.5 py-0.5 rounded bg-tertiary-container text-on-tertiary-container font-code-sm text-code-sm font-semibold">
-                                      Docu
-                                    </span>
-                                    <span className="font-code-sm text-code-sm text-outline flex items-center gap-0.5">
-                                      <span className="material-symbols-outlined text-[12px]">schedule</span> 8h
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Preview Actions Call to Action */}
-                            <div className="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-space-xs bg-surface-container-low/50 p-space-sm rounded-lg border border-outline-variant/10">
-                              <div className="flex items-center gap-space-xs text-outline font-code-sm text-code-sm">
-                                <span className="material-symbols-outlined text-[16px] text-tertiary">check</span>
-                                Total estimado del tablero: 35 horas de ingeniería
-                              </div>
-                              <div className="flex items-center gap-space-xs w-full sm:w-auto">
-                                <button
-                                  className="flex-1 sm:flex-none px-space-md py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md font-semibold transition-colors flex items-center justify-center gap-1 shadow-sm border border-outline-variant/20"
-                                  type="button"
-                                  onClick={() => setShowEditModal(true)}
-                                >
-                                  <span className="material-symbols-outlined text-[16px]">edit_note</span>
-                                  Editar antes de insertar
-                                </button>
-                                <button
-                                  className="flex-1 sm:flex-none px-space-md py-2 rounded-lg bg-gradient-to-r from-primary-container via-primary-container to-secondary-container text-on-primary-container hover:shadow-[0_0_20px_rgba(128,131,255,0.45)] hover:text-white transition-all font-label-md text-label-md font-semibold flex items-center justify-center gap-1 shadow-md active:scale-95"
-                                  type="button"
-                                  onClick={handleApplyToKanban}
-                                >
-                                  <span className="material-symbols-outlined text-[18px]">bolt</span>
-                                  Aplicar directamente al Proyecto (Crear en Kanban)
-                                </button>
-                              </div>
+              {messages.length === 0 ? (
+                <EmptyState
+                  illustration="search"
+                  title="Sin conversación activa"
+                  description="Inicia una consulta sobre tu sprint, tareas o agenda para recibir propuestas accionables."
+                />
+              ) : (
+                <div className="space-y-4">
+                  {messages.map((msg) => (
+                    <div key={msg.id} className="w-full">
+                      {msg.sender === 'user' ? (
+                        <div className="flex items-start justify-end gap-2.5">
+                          <div className="flex flex-col items-end max-w-xl">
+                            <span className="text-[11px] text-outline mb-1 font-mono">Tú · {msg.time}</span>
+                            <div className="px-4 py-2.5 rounded-2xl rounded-tr-sm bg-primary text-on-primary text-[13.5px] shadow-sm">
+                              {msg.text}
                             </div>
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
+                        </div>
+                      ) : (
+                        <div className="flex items-start gap-3">
+                          <div className="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0 mt-1">
+                            <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
+                          </div>
+                          <div className="flex-1 min-w-0 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-semibold text-primary">Nexus AI</span>
+                              {msg.meta && <Badge variant={msg.errorRetryPrompt ? 'danger' : 'default'}>{msg.meta}</Badge>}
+                              <span className="text-[11px] font-mono text-outline">{msg.time}</span>
+                            </div>
 
-              {isGenerating && (
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-surface-container-low text-primary animate-pulse font-label-md">
-                  <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
-                  <span>Nexus AI está generando respuesta...</span>
+                            <div
+                              className={`p-3.5 rounded-2xl rounded-tl-sm border text-[13.5px] space-y-2.5 ${
+                                msg.errorRetryPrompt
+                                  ? 'bg-danger-container/40 border-danger/40 text-on-surface'
+                                  : 'bg-surface-container border-outline-variant/25 text-on-surface'
+                              }`}
+                            >
+                              <TypewriterBlock text={msg.text} animate={msg.animateTypewriter} />
+
+                              {msg.bullets && msg.bullets.length > 0 && (
+                                <ul className="pt-2 border-t border-outline-variant/20 space-y-1 text-[13px] text-on-surface-variant">
+                                  {msg.bullets.map((b, i) => (
+                                    <li key={i} className="flex items-start gap-2">
+                                      <span className="text-primary">•</span>
+                                      <span>{b}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+
+                              {msg.actions && msg.actions.length > 0 && (
+                                <div className="pt-2 border-t border-outline-variant/20 space-y-2">
+                                  {msg.actions.map((act) => (
+                                    <div
+                                      key={act.id}
+                                      className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="text-xs font-semibold text-on-surface truncate">
+                                          {act.label}
+                                        </div>
+                                        <div className="text-[11px] text-outline truncate">
+                                          {[act.taskCode, act.title, act.priority, act.dateISO].filter(Boolean).join(' · ') || act.type}
+                                        </div>
+                                      </div>
+                                      {act.status === 'pending' && act.type !== 'summarize' ? (
+                                        <div className="flex items-center gap-2 shrink-0">
+                                          <Button
+                                            size="sm"
+                                            variant="primary"
+                                            onClick={() => handleConfirmAction(msg.id, act)}
+                                          >
+                                            Confirmar
+                                          </Button>
+                                          <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            onClick={() => handleDismissAction(msg.id, act.id)}
+                                          >
+                                            Descartar
+                                          </Button>
+                                        </div>
+                                      ) : act.status === 'confirmed' ? (
+                                        <Badge variant="success" icon="check_circle">Aplicada</Badge>
+                                      ) : act.status === 'dismissed' ? (
+                                        <Badge variant="outline">Descartada</Badge>
+                                      ) : null}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="flex items-center justify-between pt-1">
+                                {msg.errorRetryPrompt ? (
+                                  <Button
+                                    size="sm"
+                                    variant="danger"
+                                    icon="refresh"
+                                    onClick={() => sendToGemini(msg.errorRetryPrompt!, false)}
+                                  >
+                                    Reintentar
+                                  </Button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopy(msg.id, msg.text)}
+                                    className="text-[11px] text-outline hover:text-on-surface flex items-center gap-1 font-medium cursor-pointer"
+                                  >
+                                    <span className="material-symbols-outlined text-[14px]">
+                                      {copiedId === msg.id ? 'check' : 'content_copy'}
+                                    </span>
+                                    <span>{copiedId === msg.id ? 'Copiado' : 'Copiar respuesta'}</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {msg.hasPreview && (
+                              <div className="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant/30 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant/20">
+                                  <div>
+                                    <h4 className="text-sm font-semibold text-on-surface">
+                                      Plantilla Rápida: Arquitectura NexusBoard
+                                    </h4>
+                                    <p className="text-xs text-outline">
+                                      {proposedTasks.length} tareas estructuradas listas para insertar en Kanban
+                                    </p>
+                                  </div>
+                                  <Badge variant="primary">Previsualización</Badge>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                  {proposedTasks.map((t) => (
+                                    <div key={t.code} className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/25 space-y-1">
+                                      <span className="text-[11px] font-mono text-primary font-semibold">{t.code}</span>
+                                      <p className="text-xs font-medium text-on-surface line-clamp-2">{t.title}</p>
+                                      <span className="text-[11px] text-outline">{t.timeEstimate}</span>
+                                    </div>
+                                  ))}
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                                  <Button variant="secondary" size="sm" icon="edit_note" onClick={() => setShowEditModal(true)}>
+                                    Ver detalle
+                                  </Button>
+                                  <Button variant="primary" size="sm" icon="bolt" onClick={handleApplyToKanban}>
+                                    Insertar en Kanban
+                                  </Button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
-            </div>
 
-            {/* Sticky Bottom Input Prompt Bar */}
-            <div className="flex flex-col gap-space-xs bg-surface-container-low/90 backdrop-blur-xl p-space-md rounded-xl shadow-2xl relative border border-outline-variant/20">
-              {/* Quick Command Shortcuts */}
-              <div className="flex items-center gap-space-xs overflow-x-auto pb-1">
-                <span className="text-outline font-label-sm text-label-sm uppercase tracking-wide mr-1 flex items-center gap-1 font-semibold">
-                  <span className="material-symbols-outlined text-[14px]">terminal</span> Accesos:
-                </span>
-                <button
-                  onClick={() => setInputText('/kanban Generar tablero para sprint')}
-                  className="px-space-sm py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-primary font-code-sm text-code-sm flex items-center gap-1 transition-colors border border-outline-variant/15"
-                >
-                  <span className="font-bold">/kanban</span> Crear Tablero
-                </button>
-                <button
-                  onClick={() => setInputText('/resumen Minuta ejecutiva de la reunión')}
-                  className="px-space-sm py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-tertiary font-code-sm text-code-sm flex items-center gap-1 transition-colors border border-outline-variant/15"
-                >
-                  <span className="font-bold">/resumen</span> Minuta Rápida
-                </button>
-                <button
-                  onClick={() => setInputText('/mindmap Estructura de componentes React')}
-                  className="px-space-sm py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-secondary font-code-sm text-code-sm flex items-center gap-1 transition-colors border border-outline-variant/15"
-                >
-                  <span className="font-bold">/mindmap</span> Árbol de Conceptos
-                </button>
-                <button
-                  onClick={() => setInputText('/refactor Analizar cuellos de botella en backlog')}
-                  className="px-space-sm py-1 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-outline font-code-sm text-code-sm flex items-center gap-1 transition-colors border border-outline-variant/15"
-                >
-                  <span className="font-bold">/refactor</span> Optimizar Tareas
-                </button>
+              {isGenerating && <MessageSkeleton />}
+            </Card>
+
+            {/* Input Prompt Bar */}
+            <Card padding="sm" className="space-y-2.5">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                {[
+                  { label: '/resumen sprint', text: 'Genera un resumen ejecutivo de mi sprint actual y riesgos' },
+                  { label: '/criticas', text: '¿Qué tareas urgentes o vencimientos próximos requieren atención?' },
+                  { label: 'Proponer tarea', text: 'Crea una tarea alta prioridad para optimizar los tests de integración' },
+                  { label: 'Agendar demo', text: 'Agenda una reunión de Demo del Sprint para mañana a las 11:00' },
+                ].map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() => handleSendMessage(undefined, chip.text)}
+                    className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-medium border border-outline-variant/30 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
               </div>
 
-              {/* Input Bar & Interactive Actions */}
-              <form onSubmit={handleSendMessage} className="flex items-center gap-space-sm bg-surface-container-lowest/90 px-space-md py-space-sm rounded-lg shadow-inner focus-within:shadow-[0_0_15px_rgba(192,193,255,0.25)] transition-all border border-outline-variant/20 focus-within:border-primary">
-                <button
-                  type="button"
-                  className="text-outline hover:text-primary transition-colors"
-                  title="Adjuntar archivo o nota de pizarrón"
-                  onClick={() => setInputText('Analizar notas adjuntas del pizarrón')}
-                >
-                  <span className="material-symbols-outlined text-[20px]">attach_file</span>
-                </button>
+              <form
+                onSubmit={handleSendMessage}
+                className="flex items-center gap-2 bg-surface-container-lowest px-3 py-2 rounded-xl border border-outline-variant/40 focus-within:border-primary"
+              >
                 <input
-                  className="flex-1 bg-transparent text-on-surface placeholder:text-outline font-body-md text-body-md outline-none"
-                  placeholder="Escribe un comando o pide a Nexus AI que automatice tareas..."
                   type="text"
+                  aria-label="Prompt para Nexus AI Copilot"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
+                  placeholder="Pregunta sobre tus tareas, pide crear tickets o planificar reuniones..."
+                  className="flex-1 bg-transparent text-on-surface placeholder:text-outline text-[13.5px] outline-none"
                 />
-                <div className="flex items-center gap-space-xs">
-                  <button
-                    className="w-8 h-8 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-colors"
-                    title="Dictar por voz"
-                    type="button"
-                    onClick={() => setInputText('Crear esquema de datos en PostgreSQL')}
-                  >
-                    <span className="material-symbols-outlined text-[19px]">mic</span>
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-space-md py-1.5 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary shadow-[0_0_16px_rgba(128,131,255,0.5)] font-label-md text-label-md font-bold flex items-center gap-1 transition-all active:scale-95"
-                  >
-                    <span>Enviar</span>
-                    <span className="material-symbols-outlined text-[16px]">send</span>
-                  </button>
-                </div>
+                <Button type="submit" size="sm" loading={isGenerating} iconRight="send" disabled={!inputText.trim()}>
+                  Enviar
+                </Button>
               </form>
-
-              <div className="flex items-center justify-between px-space-xs">
-                <span className="font-code-sm text-code-sm text-outline">
-                  Pulsa <kbd className="px-1 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-code-sm">Enter</kbd> para generar o <kbd className="px-1 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-code-sm">Shift + Enter</kbd> para nueva línea
-                </span>
-                <span className="font-code-sm text-code-sm text-tertiary flex items-center gap-1 font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span> Auto-sincronizado con Canvas
-                </span>
-              </div>
-            </div>
+            </Card>
           </div>
 
-          {/* Right Column: Sidebar of Automations, Quick Templates & Active Agents (4 cols) */}
-          <div className="lg:col-span-4 flex flex-col gap-space-lg">
-            {/* Section: Active AI Agents */}
-            <div className="bg-surface-container/60 backdrop-blur-xl p-space-md rounded-xl shadow-lg flex flex-col gap-space-md border border-outline-variant/15">
-              <div className="flex items-center justify-between pb-space-xs border-b border-outline-variant/10">
-                <div className="flex items-center gap-space-xs">
-                  <span className="material-symbols-outlined text-tertiary text-[20px]">smart_toy</span>
-                  <h3 className="font-headline-md text-title-md text-on-surface font-semibold">
-                    Agentes Autónomos Activos
-                  </h3>
-                </div>
-                <span className="w-2 h-2 rounded-full bg-tertiary animate-pulse"></span>
-              </div>
-
-              {/* Agent 1: Nexus Tareas */}
-              <div 
-                onClick={() => onNavigate('kanban')}
-                className="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-colors flex items-center justify-between group cursor-pointer shadow-sm border border-outline-variant/10"
-              >
-                <div className="flex items-center gap-space-sm">
-                  <div className="w-9 h-9 rounded-lg bg-primary-container/20 text-primary flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[20px]">checklist</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-title-md text-label-md text-on-surface group-hover:text-primary transition-colors font-medium">
-                      Nexus Tareas
-                    </span>
-                    <span className="font-body-md text-code-sm text-outline">Monitoreando estado del backlog</span>
-                  </div>
-                </div>
-                <span className="px-space-xs py-0.5 rounded bg-tertiary-container/30 text-tertiary font-code-sm text-code-sm font-semibold">
-                  Ejecutando
-                </span>
-              </div>
-
-              {/* Agent 2: Nexus Calendario */}
-              <div 
-                onClick={() => onNavigate('agenda')}
-                className="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-colors flex items-center justify-between group cursor-pointer shadow-sm border border-outline-variant/10"
-              >
-                <div className="flex items-center gap-space-sm">
-                  <div className="w-9 h-9 rounded-lg bg-secondary-container/20 text-secondary flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[20px]">event_available</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-title-md text-label-md text-on-surface group-hover:text-secondary transition-colors font-medium">
-                      Nexus Calendario
-                    </span>
-                    <span className="font-body-md text-code-sm text-outline">Sincronización Google Cal / Agenda</span>
-                  </div>
-                </div>
-                <span className="px-space-xs py-0.5 rounded bg-surface-container-highest text-outline font-code-sm text-code-sm">
-                  Standby
-                </span>
-              </div>
-
-              {/* Agent 3: Nexus Arquitecto */}
-              <div 
-                onClick={() => onNavigate('mapas-mentales')}
-                className="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-colors flex items-center justify-between group cursor-pointer shadow-sm border border-outline-variant/10"
-              >
-                <div className="flex items-center gap-space-sm">
-                  <div className="w-9 h-9 rounded-lg bg-tertiary-container/20 text-tertiary flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[20px]">architecture</span>
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-title-md text-label-md text-on-surface group-hover:text-tertiary transition-colors font-medium">
-                      Nexus Arquitecto
-                    </span>
-                    <span className="font-body-md text-code-sm text-outline">Validación de esquemas C4</span>
-                  </div>
-                </div>
-                <span className="px-space-xs py-0.5 rounded bg-tertiary-container/30 text-tertiary font-code-sm text-code-sm font-semibold">
-                  Activo
-                </span>
-              </div>
-            </div>
-
-            {/* Section: Frequent Automations & Quick Triggers */}
-            <div className="bg-surface-container/60 backdrop-blur-xl p-space-md rounded-xl shadow-lg flex flex-col gap-space-md border border-outline-variant/15">
-              <div className="flex items-center justify-between pb-space-xs border-b border-outline-variant/10">
-                <div className="flex items-center gap-space-xs">
+          {/* Right Column */}
+          <div className="lg:col-span-4 flex flex-col gap-4">
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-outline-variant/20">
+                <h2 className="nx-h3 text-on-surface font-semibold flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary text-[20px]">bolt</span>
-                  <h3 className="font-headline-md text-title-md text-on-surface font-semibold">
-                    Acciones Frecuentes
-                  </h3>
-                </div>
-                <span className="font-label-sm text-label-sm uppercase tracking-wide text-outline">
-                  Plantillas 1-Click
-                </span>
-              </div>
-
-              {/* Trigger 1: Notes to Tickets */}
-              <div
-                onClick={() => {
-                  setInputText('Escanear notas adhesivas del Pizarrón y convertirlas en tickets');
-                  handleSendMessage();
-                }}
-                className="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-all flex flex-col gap-1 cursor-pointer group shadow-sm border border-outline-variant/10"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-title-md text-label-md text-on-surface group-hover:text-primary transition-colors flex items-center gap-1.5 font-medium">
-                    <span className="material-symbols-outlined text-[17px] text-primary">draw</span>
-                    Convertir notas de pizarrón en tickets
-                  </span>
-                  <span className="material-symbols-outlined text-outline group-hover:translate-x-1 transition-transform text-[16px]">
-                    arrow_forward
-                  </span>
-                </div>
-                <p className="font-body-md text-code-sm text-outline">
-                  Escanea formas y notas adhesivas del Pizarrón y genera automáticamente tareas con asignaciones en Kanban.
-                </p>
-              </div>
-
-              {/* Trigger 2: Meet Minutes Synthesis */}
-              <div
-                onClick={() => {
-                  setInputText('Sintetizar minuta ejecutiva de la última reunión de Google Meet');
-                  handleSendMessage();
-                }}
-                className="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-all flex flex-col gap-1 cursor-pointer group shadow-sm border border-outline-variant/10"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-title-md text-label-md text-on-surface group-hover:text-tertiary transition-colors flex items-center gap-1.5 font-medium">
-                    <span className="material-symbols-outlined text-[17px] text-tertiary">videocam</span>
-                    Sintetizar minuta de Google Meet
-                  </span>
-                  <span className="material-symbols-outlined text-outline group-hover:translate-x-1 transition-transform text-[16px]">
-                    arrow_forward
-                  </span>
-                </div>
-                <p className="font-body-md text-code-sm text-outline">
-                  Extrae compromisos, decisiones clave y genera resumen ejecutivo directo al canal de Cowork.
-                </p>
-              </div>
-
-              {/* Trigger 3: Sprint Velocity Calculator */}
-              <div
-                onClick={() => {
-                  setInputText('Calcular velocidad de sprint actual y estimar finalización');
-                  handleSendMessage();
-                }}
-                className="p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-all flex flex-col gap-1 cursor-pointer group shadow-sm border border-outline-variant/10"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-title-md text-label-md text-on-surface group-hover:text-secondary transition-colors flex items-center gap-1.5 font-medium">
-                    <span className="material-symbols-outlined text-[17px] text-secondary">speed</span>
-                    Calcular velocidad de sprint
-                  </span>
-                  <span className="material-symbols-outlined text-outline group-hover:translate-x-1 transition-transform text-[16px]">
-                    arrow_forward
-                  </span>
-                </div>
-                <p className="font-body-md text-code-sm text-outline">
-                  Analiza los puntos de historia completados en los últimos 3 ciclos y ajusta estimaciones futuras.
-                </p>
+                  <span>Accesos Contextuales</span>
+                </h2>
               </div>
 
               <button
-                className="w-full py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-outline hover:text-on-surface transition-colors font-label-md text-label-md font-semibold flex items-center justify-center gap-1 shadow-sm border border-outline-variant/20"
                 type="button"
-                onClick={() => setInputText('Crear automatización: cuando se mueva ticket a Done, notificar en Slack')}
+                onClick={() => onNavigate('kanban')}
+                className="w-full p-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/25 flex items-center justify-between text-left transition-colors cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[16px]">add_circle</span>
-                Crear Nueva Automatización Custom
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="material-symbols-outlined text-primary text-[20px]">view_kanban</span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-on-surface truncate">Tablero Kanban</div>
+                    <div className="text-[11px] text-outline truncate">{kanbanTasks.length} tareas en seguimiento</div>
+                  </div>
+                </div>
+                <span className="material-symbols-outlined text-outline text-[18px]">chevron_right</span>
               </button>
-            </div>
 
-            {/* Section: Mini Telemetry Widget */}
-            <div className="bg-surface-container-low/70 backdrop-blur-md p-space-md rounded-xl shadow-md flex flex-col gap-space-sm border border-outline-variant/15">
-              <div className="flex items-center justify-between">
-                <span className="font-label-sm text-label-sm uppercase tracking-wide text-outline font-semibold">
-                  Rendimiento de Inferencia
-                </span>
-                <span className="font-code-sm text-code-sm text-tertiary font-bold">128 tok/s</span>
-              </div>
-              {/* Sparkline Mini Visual */}
-              <div className="h-10 w-full flex items-end gap-1 pt-2">
-                <div className="flex-1 bg-primary/20 hover:bg-primary/50 transition-colors rounded-t h-4"></div>
-                <div className="flex-1 bg-primary/20 hover:bg-primary/50 transition-colors rounded-t h-6"></div>
-                <div className="flex-1 bg-primary/20 hover:bg-primary/50 transition-colors rounded-t h-5"></div>
-                <div className="flex-1 bg-primary/40 hover:bg-primary/70 transition-colors rounded-t h-8"></div>
-                <div className="flex-1 bg-primary/30 hover:bg-primary/60 transition-colors rounded-t h-7"></div>
-                <div className="flex-1 bg-tertiary hover:bg-tertiary-fixed transition-colors rounded-t h-10"></div>
-              </div>
-              <div className="flex items-center justify-between text-outline font-code-sm text-code-sm">
-                <span>Latencia: 42ms</span>
-                <span>Uptime: 99.98%</span>
-              </div>
-            </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('agenda')}
+                className="w-full p-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/25 flex items-center justify-between text-left transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="material-symbols-outlined text-success text-[20px]">event_available</span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-on-surface truncate">Agenda & Sprints</div>
+                    <div className="text-[11px] text-outline truncate">{calendarEvents.length} eventos programados</div>
+                  </div>
+                </div>
+                <span className="material-symbols-outlined text-outline text-[18px]">chevron_right</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('mapas-mentales')}
+                className="w-full p-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/25 flex items-center justify-between text-left transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="material-symbols-outlined text-info text-[20px]">account_tree</span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-on-surface truncate">Mapas Mentales IA</div>
+                    <div className="text-[11px] text-outline truncate">Generación de diagramas C4 y flujos</div>
+                  </div>
+                </div>
+                <span className="material-symbols-outlined text-outline text-[18px]">chevron_right</span>
+              </button>
+            </Card>
           </div>
         </div>
       </div>
 
-      {/* Modal: Editar antes de insertar */}
-      {showEditModal && (
-        <div className="fixed inset-0 z-50 bg-surface-container-lowest/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-surface-container-low rounded-xl p-space-lg shadow-2xl border border-outline-variant/30 flex flex-col gap-space-md animate-fade-in">
-            <div className="flex items-center justify-between pb-2 border-b border-outline-variant/20">
-              <h3 className="font-headline-md text-title-md text-on-surface font-semibold">
-                Editar Tareas Propuestas
-              </h3>
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="text-outline hover:text-on-surface p-1 rounded"
-              >
-                <span className="material-symbols-outlined text-[20px]">close</span>
-              </button>
+      <Modal
+        open={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        title="Tareas Propuestas de Arquitectura"
+        icon="view_kanban"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowEditModal(false)}>
+              Cerrar
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setShowEditModal(false);
+                handleApplyToKanban();
+              }}
+            >
+              Confirmar e Insertar
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2.5">
+          {proposedTasks.map((t) => (
+            <div
+              key={t.code}
+              className="p-3 rounded-xl bg-surface-container flex items-center justify-between gap-3 border border-outline-variant/25"
+            >
+              <span className="nx-mono text-primary font-bold">{t.code}</span>
+              <span className="text-[13px] text-on-surface flex-1 truncate">{t.title}</span>
+              <Badge variant="default">{t.timeEstimate}</Badge>
             </div>
-            <div className="space-y-2 max-h-60 overflow-y-auto">
-              {proposedTasks.map((t, idx) => (
-                <div key={idx} className="p-2 rounded bg-surface-container flex items-center justify-between">
-                  <span className="font-code-sm text-primary font-bold">{t.code}</span>
-                  <span className="font-body-md text-on-surface flex-1 px-3 truncate">{t.title}</span>
-                  <span className="text-outline text-code-sm">{t.timeEstimate}</span>
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="px-space-md py-2 rounded-lg bg-surface-container-high text-on-surface font-label-md"
-              >
-                Cerrar
-              </button>
-              <button
-                onClick={() => {
-                  setShowEditModal(false);
-                  handleApplyToKanban();
-                }}
-                className="px-space-md py-2 rounded-lg bg-primary text-on-primary font-label-md font-semibold hover:bg-primary-fixed hover:text-on-primary-fixed"
-              >
-                Confirmar e Insertar
-              </button>
-            </div>
-          </div>
+          ))}
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

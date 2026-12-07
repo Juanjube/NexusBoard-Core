@@ -1,5 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { ScreenId, CalendarEvent } from '../types';
+import { getDayOffsetNumber } from '../utils/dates';
+import { useToast } from '../contexts/ToastContext';
+import { ConfirmDialog, Button, Input, Textarea } from '../components/ui';
 
 interface PizarronScreenProps {
   onNavigate: (screen: ScreenId) => void;
@@ -15,7 +18,7 @@ interface StickyNoteItem {
   width: number;
   height: number;
   color: string;
-  bgClass: string;
+  bgClass?: string;
   tag: string;
   title: string;
   content: string;
@@ -118,7 +121,7 @@ type ActiveTool =
   | 'connect';
 
 const PEN_COLORS = [
-  { name: 'Blanco', hex: '#f8fafc' },
+  { name: 'Índigo', hex: '#818cf8' },
   { name: 'Cian', hex: '#38bdf8' },
   { name: 'Esmeralda', hex: '#34d399' },
   { name: 'Ámbar', hex: '#fbbf24' },
@@ -171,10 +174,9 @@ const INITIAL_STICKY_NOTES: StickyNoteItem[] = [
     width: 268,
     height: 178,
     color: '#fbbf24',
-    bgClass: 'bg-[#131926]/85 text-slate-100 border-amber-400/35',
     tag: 'QA Critical',
     title: 'PRIORIDAD SPRINT:',
-    content: 'Optimizar sincronización WebSocket a <50ms para soportar 20 usuarios en el mismo pizarron.',
+    content: 'Optimizar sincronización WebSocket a <50ms para soportar 20 usuarios en el mismo pizarrón.',
     author: 'Juan Martínez',
     authorLetter: 'J',
     authorColor: '#3B82F6',
@@ -189,10 +191,9 @@ const INITIAL_STICKY_NOTES: StickyNoteItem[] = [
     width: 268,
     height: 178,
     color: '#38bdf8',
-    bgClass: 'bg-[#111724]/85 text-slate-100 border-white/10',
     tag: 'Diseño Tokens',
     title: 'TOKENS FIGMA:',
-    content: 'Verificar la exportación de variables de color con modo oscuro Deep Focus.',
+    content: 'Verificar la exportación de variables de color con modo Claro y Oscuro.',
     author: 'María Gómez',
     authorLetter: 'M',
     authorColor: '#EC4899',
@@ -206,7 +207,6 @@ const INITIAL_STICKY_NOTES: StickyNoteItem[] = [
     width: 268,
     height: 178,
     color: '#34d399',
-    bgClass: 'bg-[#111724]/85 text-slate-100 border-white/10',
     tag: 'Mesh Sync',
     title: 'LATENCIA P2P:',
     content: 'El canal WebRTC peer-to-peer mantiene jitter menor a 8ms en conexiones locales.',
@@ -279,6 +279,8 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
   isFocusMode = false,
   onToggleFocusMode,
 }) => {
+  const { showToast } = useToast();
+
   const [zoom, setZoom] = useState<number>(1.0);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
@@ -293,7 +295,8 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
   const [imageUrlInput, setImageUrlInput] = useState<string>('');
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
-  const [notificationMsg, setNotificationMsg] = useState<string | null>(null);
+  const [isExportingPNG, setIsExportingPNG] = useState<boolean>(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const [systemNodes, setSystemNodes] = useState<SystemNode[]>(INITIAL_SYSTEM_NODES);
   const [stickyNotes, setStickyNotes] = useState<StickyNoteItem[]>(INITIAL_STICKY_NOTES);
@@ -345,18 +348,36 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
   } | null>(null);
 
   const canvasRef = useRef<HTMLDivElement>(null);
+  const spatialPlaneRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const toastTimerRef = useRef<number | null>(null);
   const preGestureSnapshotRef = useRef<BoardSnapshot | null>(null);
   const gestureChangedRef = useRef<boolean>(false);
 
-  const showToast = useCallback((msg: string) => {
-    setNotificationMsg(msg);
-    if (toastTimerRef.current) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = window.setTimeout(() => setNotificationMsg(null), 2800);
-  }, []);
+  // Touch pinch-zoom and one-finger pan tracking
+  const touchStateRef = useRef<{
+    mode: 'none' | 'pan' | 'pinch' | 'draw';
+    startX: number;
+    startY: number;
+    initPanX: number;
+    initPanY: number;
+    initDistance: number;
+    initZoom: number;
+  }>({
+    mode: 'none',
+    startX: 0,
+    startY: 0,
+    initPanX: 0,
+    initPanY: 0,
+    initDistance: 0,
+    initZoom: 1,
+  });
+
+  const notify = useCallback(
+    (msg: string, variant: 'info' | 'success' | 'warning' | 'error' = 'info') => {
+      showToast(msg, variant === 'error' ? 'danger' : variant);
+    },
+    [showToast]
+  );
 
   const createSnapshot = useCallback(
     (): BoardSnapshot => ({
@@ -399,10 +420,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
       applySnapshot(previous);
       setSelectedElement('');
       setShowInspector(false);
-      showToast('Acción deshecha');
+      notify('Acción deshecha', 'info');
       return prevPast.slice(0, -1);
     });
-  }, [applySnapshot, showToast]);
+  }, [applySnapshot, notify]);
 
   const handleRedo = useCallback(() => {
     setFuture((prevFuture) => {
@@ -413,10 +434,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
       applySnapshot(next);
       setSelectedElement('');
       setShowInspector(false);
-      showToast('Acción rehecha');
+      notify('Acción rehecha', 'info');
       return prevFuture.slice(1);
     });
-  }, [applySnapshot, showToast]);
+  }, [applySnapshot, notify]);
 
   // Load saved state from localStorage
   useEffect(() => {
@@ -463,9 +484,9 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
       localStorage.setItem('nexus_pizarron_state_v1', JSON.stringify(dataToSave));
       const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       setLastSaved(`Guardado ${timeStr}`);
-      showToast('Cambios del pizarrón guardados localmente');
+      notify('Cambios del pizarrón guardados localmente', 'success');
     } catch {
-      showToast('Error al guardar localmente');
+      notify('Error al guardar localmente', 'error');
     }
   };
 
@@ -490,7 +511,33 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
     return () => clearTimeout(timer);
   }, [systemNodes, stickyNotes, shapes, images, drawnStrokes, connections]);
 
-  // Helper: insert an image at canvas coordinates (measuring natural dimensions)
+  // Export PNG dynamically
+  const handleExportPNG = async () => {
+    if (!canvasRef.current || isExportingPNG) return;
+    setIsExportingPNG(true);
+    try {
+      const { default: html2canvas } = await import('html2canvas');
+      const bgHex =
+        getComputedStyle(document.documentElement).getPropertyValue('--nx-surface').trim() || '#0b1326';
+      const canvas = await html2canvas(canvasRef.current, {
+        backgroundColor: bgHex,
+        scale: 2,
+        useCORS: true,
+        logging: false,
+      });
+      const link = document.createElement('a');
+      link.download = `nexus-pizarron-${new Date().toISOString().slice(0, 10)}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      notify('Pizarrón exportado como imagen PNG', 'success');
+    } catch {
+      notify('No se pudo exportar el pizarrón como PNG', 'error');
+    } finally {
+      setIsExportingPNG(false);
+    }
+  };
+
+  // Helper: insert an image at canvas coordinates
   const insertImageOnCanvas = useCallback(
     (src: string, name: string, targetCanvasX?: number, targetCanvasY?: number) => {
       const probe = new Image();
@@ -538,7 +585,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         setShowInspector(false);
         setActiveTool('select');
         setShowImageModal(false);
-        showToast('Imagen añadida al pizarrón');
+        notify('Imagen añadida al pizarrón', 'success');
       };
 
       probe.onload = () => finalizeInsert(probe.naturalWidth, probe.naturalHeight);
@@ -546,19 +593,19 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         if (src.startsWith('http://') || src.startsWith('https://') || src.startsWith('data:image/')) {
           finalizeInsert(320, 220);
         } else {
-          showToast('No se pudo cargar la imagen');
+          notify('No se pudo cargar la imagen', 'error');
         }
       };
       probe.src = src;
     },
-    [pan.x, pan.y, zoom, recordHistory, showToast]
+    [pan.x, pan.y, zoom, recordHistory, notify]
   );
 
   const handleImageFiles = useCallback(
     (files: FileList | File[], dropCanvasX?: number, dropCanvasY?: number) => {
       const fileArray = Array.from(files).filter((f) => f.type.startsWith('image/'));
       if (fileArray.length === 0) {
-        showToast('Selecciona un archivo de imagen válido (PNG, JPG, WebP, SVG)');
+        notify('Selecciona un archivo de imagen válido (PNG, JPG, WebP, SVG)', 'warning');
         return;
       }
 
@@ -578,7 +625,39 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         reader.readAsDataURL(file);
       });
     },
-    [insertImageOnCanvas, showToast]
+    [insertImageOnCanvas, notify]
+  );
+
+  // Execute element delete (recording history and offering 5s Undo)
+  const executeDeleteElement = useCallback(
+    (idToDelete: string) => {
+      if (idToDelete === 'core-engine' || idToDelete === 'crdt-sync') {
+        notify('Los nodos base de arquitectura están protegidos', 'warning');
+        return;
+      }
+      const prevSnap = latestSnapshotRef.current;
+      recordHistory(prevSnap);
+      setStickyNotes((prev) => prev.filter((n) => n.id !== idToDelete));
+      setShapes((prev) => prev.filter((s) => s.id !== idToDelete));
+      setImages((prev) => prev.filter((img) => img.id !== idToDelete));
+      setConnections((prev) => prev.filter((c) => c.fromId !== idToDelete && c.toId !== idToDelete));
+      if (selectedElement === idToDelete) {
+        setSelectedElement('');
+        setShowInspector(false);
+      }
+      setOpenNoteMenuId(null);
+      showToast({
+        message: 'Elemento eliminado del pizarrón',
+        variant: 'info',
+        durationMs: 5000,
+        undoLabel: 'Deshacer',
+        onUndo: () => {
+          applySnapshot(prevSnap);
+          setPast((p) => p.slice(0, -1));
+        },
+      });
+    },
+    [applySnapshot, notify, recordHistory, selectedElement, showToast]
   );
 
   // Keyboard shortcuts: Undo / Redo / Delete / Escape
@@ -622,23 +701,14 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedElement && !editingId) {
         if (selectedElement !== 'core-engine' && selectedElement !== 'crdt-sync') {
           e.preventDefault();
-          recordHistory();
-          setStickyNotes((prev) => prev.filter((n) => n.id !== selectedElement));
-          setShapes((prev) => prev.filter((s) => s.id !== selectedElement));
-          setImages((prev) => prev.filter((img) => img.id !== selectedElement));
-          setConnections((prev) =>
-            prev.filter((c) => c.fromId !== selectedElement && c.toId !== selectedElement)
-          );
-          setSelectedElement('');
-          setShowInspector(false);
-          showToast('Elemento eliminado');
+          executeDeleteElement(selectedElement);
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleUndo, handleRedo, selectedElement, editingId, recordHistory, showToast]);
+  }, [handleUndo, handleRedo, selectedElement, editingId, executeDeleteElement]);
 
   // Clipboard Ctrl/Cmd + V image paste support
   useEffect(() => {
@@ -725,7 +795,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         ? Number(
             Math.min(
               1.15,
-              Math.max(0.45, Math.min((viewportWidth - 140) / contentW, (viewportHeight - 180) / contentH))
+              Math.max(0.45, Math.min((viewportWidth - 80) / contentW, (viewportHeight - 160) / contentH))
             ).toFixed(2)
           )
         : 1.0;
@@ -736,13 +806,13 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
       setZoom(nextZoom);
       setPan({ x: nextPanX, y: nextPanY });
       if (!silent) {
-        showToast(fitToScreen ? 'Vista ajustada al contenido' : 'Zoom restablecido al 100%');
+        notify(fitToScreen ? 'Vista ajustada al contenido' : 'Zoom restablecido al 100%', 'info');
       }
     },
-    [systemNodes, stickyNotes, shapes, images, showToast]
+    [systemNodes, stickyNotes, shapes, images, notify]
   );
 
-  // Auto-arrange all nodes (including images) into a clean grid flow
+  // Auto-arrange all nodes into a clean grid flow
   const handleAutoOrganize = () => {
     type NodeRef =
       | { kind: 'system' | 'note' | 'shape' | 'image'; id: string; width: number; height: number };
@@ -815,7 +885,119 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
     setOpenNoteMenuId(null);
 
     centerViewOnContent(updatedSystem, updatedNotes, updatedShapes, updatedImages, true, true);
-    showToast('Elementos organizados en cuadrícula limpia');
+    notify('Elementos organizados en cuadrícula limpia', 'success');
+  };
+
+  // Touch handlers (Pinch-Zoom & Pan / Pen draw)
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      touchStateRef.current = {
+        mode: 'pinch',
+        startX: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        startY: (e.touches[0].clientY + e.touches[1].clientY) / 2,
+        initPanX: pan.x,
+        initPanY: pan.y,
+        initDistance: Math.hypot(dx, dy) || 1,
+        initZoom: zoom,
+      };
+      setIsDrawing(false);
+      setIsPanning(false);
+      return;
+    }
+
+    if (e.touches.length === 1) {
+      const touch = e.touches[0];
+      const target = e.target as HTMLElement;
+      if (activeTool === 'pen') {
+        const rect = canvasRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        const x = Math.round((touch.clientX - rect.left - pan.x) / zoom);
+        const y = Math.round((touch.clientY - rect.top - pan.y) / zoom);
+        preGestureSnapshotRef.current = createSnapshot();
+        setIsDrawing(true);
+        setCurrentStroke(`M ${x} ${y}`);
+        touchStateRef.current.mode = 'draw';
+        return;
+      }
+
+      if (
+        activeTool === 'pan' ||
+        target.id === 'canvas-viewport' ||
+        target.id === 'spatial-plane'
+      ) {
+        touchStateRef.current = {
+          mode: 'pan',
+          startX: touch.clientX,
+          startY: touch.clientY,
+          initPanX: pan.x,
+          initPanY: pan.y,
+          initDistance: 0,
+          initZoom: zoom,
+        };
+      }
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && touchStateRef.current.mode === 'pinch') {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy) || 1;
+      const factor = dist / touchStateRef.current.initDistance;
+      const nextZoom = Math.min(2.0, Math.max(0.4, Number((touchStateRef.current.initZoom * factor).toFixed(2))));
+
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const deltaX = midX - touchStateRef.current.startX;
+      const deltaY = midY - touchStateRef.current.startY;
+
+      setZoom(nextZoom);
+      setPan({
+        x: Math.round(touchStateRef.current.initPanX + deltaX),
+        y: Math.round(touchStateRef.current.initPanY + deltaY),
+      });
+      return;
+    }
+
+    if (e.touches.length === 1) {
+      const touch = e.touches[0];
+      if (touchStateRef.current.mode === 'draw' && isDrawing && currentStroke) {
+        const rect = canvasRef.current?.getBoundingClientRect();
+        if (!rect) return;
+        const x = Math.round((touch.clientX - rect.left - pan.x) / zoom);
+        const y = Math.round((touch.clientY - rect.top - pan.y) / zoom);
+        setCurrentStroke((prev) => `${prev} L ${x} ${y}`);
+        return;
+      }
+      if (touchStateRef.current.mode === 'pan') {
+        setPan({
+          x: Math.round(touchStateRef.current.initPanX + (touch.clientX - touchStateRef.current.startX)),
+          y: Math.round(touchStateRef.current.initPanY + (touch.clientY - touchStateRef.current.startY)),
+        });
+      }
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStateRef.current.mode === 'draw' && isDrawing && currentStroke) {
+      setIsDrawing(false);
+      if (currentStroke.includes('L')) {
+        if (preGestureSnapshotRef.current) {
+          recordHistory(preGestureSnapshotRef.current);
+        } else {
+          recordHistory();
+        }
+        setDrawnStrokes((prev) => [
+          ...prev,
+          { id: `stroke-${Date.now()}`, path: currentStroke, color: penColor, width: penWidth },
+        ]);
+      }
+      preGestureSnapshotRef.current = null;
+      setCurrentStroke(null);
+    }
+    touchStateRef.current.mode = 'none';
   };
 
   // Canvas Mouse Down
@@ -1016,15 +1198,35 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
   };
 
   const handleDeleteStroke = (strokeId: string) => {
-    recordHistory();
+    const prevSnap = latestSnapshotRef.current;
+    recordHistory(prevSnap);
     setDrawnStrokes((prev) => prev.filter((s) => s.id !== strokeId));
-    showToast('Trazo eliminado');
+    showToast({
+      message: 'Trazo eliminado',
+      variant: 'info',
+      durationMs: 5000,
+      undoLabel: 'Deshacer',
+      onUndo: () => {
+        applySnapshot(prevSnap);
+        setPast((p) => p.slice(0, -1));
+      },
+    });
   };
 
   const handleDeleteConnection = (connId: string) => {
-    recordHistory();
+    const prevSnap = latestSnapshotRef.current;
+    recordHistory(prevSnap);
     setConnections((prev) => prev.filter((c) => c.id !== connId));
-    showToast('Conexión eliminada');
+    showToast({
+      message: 'Conexión eliminada',
+      variant: 'info',
+      durationMs: 5000,
+      undoLabel: 'Deshacer',
+      onUndo: () => {
+        applySnapshot(prevSnap);
+        setPast((p) => p.slice(0, -1));
+      },
+    });
   };
 
   // Zoom controls
@@ -1043,12 +1245,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
   };
 
   // Add Sticky Note
-  const addStickyNoteAt = (
-    x: number,
-    y: number,
-    color = '#fbbf24',
-    bgClass = 'bg-[#111724]/85 text-slate-100 border-white/10'
-  ) => {
+  const addStickyNoteAt = (x: number, y: number, color = '#fbbf24') => {
     recordHistory();
     const newId = `sticky-${Date.now()}`;
     const newNote: StickyNoteItem = {
@@ -1058,7 +1255,6 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
       width: 268,
       height: 178,
       color,
-      bgClass,
       tag: 'Idea Pizarrón',
       title: 'NUEVA NOTA:',
       content: 'Haz doble clic o usa el inspector para editar el contenido...',
@@ -1072,7 +1268,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
     setStickyNotes((prev) => [...prev, newNote]);
     setSelectedElement(newId);
     setShowInspector(true);
-    showToast('Nota añadida');
+    notify('Nota añadida al pizarrón', 'success');
   };
 
   // Add Shape
@@ -1116,13 +1312,13 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
     setSelectedElement(newId);
     setShowShapesMenu(false);
     setShowInspector(true);
-    showToast('Nodo añadido al pizarrón');
+    notify('Nodo añadido al pizarrón', 'success');
   };
 
   const addShape = (type: CanvasShape['type']) => {
     const offset = shapes.length * 24;
-    const spawnX = Math.round((-pan.x + 420 + (offset % 160)) / zoom);
-    const spawnY = Math.round((-pan.y + 240 + (offset % 120)) / zoom);
+    const spawnX = Math.round((-pan.x + 320 + (offset % 160)) / zoom);
+    const spawnY = Math.round((-pan.y + 220 + (offset % 120)) / zoom);
     addShapeAt(type, spawnX, spawnY);
   };
 
@@ -1141,35 +1337,25 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
       setStickyNotes((prev) => [...prev, clone]);
       setSelectedElement(clone.id);
       setOpenNoteMenuId(null);
-      showToast('Nota duplicada');
+      notify('Nota duplicada', 'success');
     }
   };
 
-  // Delete Selected Element
-  const handleDelete = (targetId?: string) => {
+  // Request delete with confirmation dialog
+  const requestDelete = (targetId?: string) => {
     const idToDelete = targetId || selectedElement;
     if (!idToDelete) {
-      showToast('Selecciona un elemento para eliminar');
+      notify('Selecciona un elemento para eliminar', 'warning');
       return;
     }
     if (idToDelete === 'core-engine' || idToDelete === 'crdt-sync') {
-      showToast('Los nodos base de arquitectura están protegidos');
+      notify('Los nodos base de arquitectura están protegidos', 'warning');
       return;
     }
-    recordHistory();
-    setStickyNotes((prev) => prev.filter((n) => n.id !== idToDelete));
-    setShapes((prev) => prev.filter((s) => s.id !== idToDelete));
-    setImages((prev) => prev.filter((img) => img.id !== idToDelete));
-    setConnections((prev) => prev.filter((c) => c.fromId !== idToDelete && c.toId !== idToDelete));
-    if (selectedElement === idToDelete) {
-      setSelectedElement('');
-      setShowInspector(false);
-    }
-    setOpenNoteMenuId(null);
-    showToast('Elemento eliminado');
+    setPendingDeleteId(idToDelete);
   };
 
-  // Link Sticky Note with Agenda
+  // Link Sticky Note with Agenda using real today date
   const handleLinkWithAgenda = (note: StickyNoteItem) => {
     if (onAddEvent) {
       onAddEvent({
@@ -1177,12 +1363,13 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         time: '10:00 - 11:00',
         startTime: '10:00 AM',
         endTime: '11:00 AM',
-        day: 24,
+        day: getDayOffsetNumber(0),
         type: 'nexus_core',
+        source: 'nexus_core',
       });
-      showToast('Nota vinculada a la Agenda (Día 24)');
+      notify('Nota vinculada a la Agenda para hoy', 'success');
     } else {
-      showToast('Agenda enlazada con éxito');
+      notify('Agenda enlazada con éxito', 'success');
     }
     setOpenNoteMenuId(null);
   };
@@ -1211,7 +1398,6 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
       width: 268,
       height: 184,
       color: '#a855f7',
-      bgClass: 'bg-[#131728]/90 text-slate-100 border-purple-400/35',
       tag: 'Nexus AI',
       title: 'SÍNTESIS INTELIGENTE:',
       content:
@@ -1226,14 +1412,14 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
     setStickyNotes((prev) => [...prev, aiNote]);
     setSelectedElement(newId);
     setShowInspector(true);
-    showToast('Nexus AI sintetizó un nuevo nodo de arquitectura');
+    notify('Nexus AI sintetizó un nuevo nodo de arquitectura', 'success');
   };
 
   // Handle connect click on any node/shape/image
   const handleConnectClick = (elementId: string) => {
     if (!connectingFromId) {
       setConnectingFromId(elementId);
-      showToast('Conector: selecciona el elemento destino');
+      notify('Conector: selecciona el elemento destino', 'info');
     } else if (connectingFromId !== elementId) {
       const exists = connections.some(
         (c) =>
@@ -1246,9 +1432,9 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
           ...prev,
           { id: `conn-${Date.now()}`, fromId: connectingFromId, toId: elementId, label: 'Relación' },
         ]);
-        showToast('Conexión creada');
+        notify('Conexión creada', 'success');
       } else {
-        showToast('Estos elementos ya están conectados');
+        notify('Estos elementos ya están conectados', 'warning');
       }
       setConnectingFromId(null);
       setActiveTool('select');
@@ -1285,7 +1471,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         };
       })
     );
-    showToast('Tamaño de imagen ajustado');
+    notify('Tamaño de imagen ajustado', 'info');
   };
 
   const handleImageLayer = (id: string, direction: 'front' | 'back') => {
@@ -1296,7 +1482,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
       const targetZ = direction === 'front' ? Math.max(...zs, 22) + 1 : Math.max(15, Math.min(...zs, 20) - 1);
       return prev.map((img) => (img.id === id ? { ...img, zIndex: targetZ } : img));
     });
-    showToast(direction === 'front' ? 'Imagen traída al frente' : 'Imagen enviada atrás');
+    notify(direction === 'front' ? 'Imagen traída al frente' : 'Imagen enviada atrás', 'info');
   };
 
   // Resolve bounding box of any element by ID
@@ -1408,7 +1594,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
 
   return (
     <div
-      className={`flex flex-col w-full relative select-none overflow-hidden bg-[#070b14] ${
+      className={`flex flex-col w-full relative select-none overflow-hidden bg-surface ${
         isFocusMode ? 'h-screen' : 'h-[calc(100vh-4rem)]'
       }`}
       onMouseMove={handleMouseMove}
@@ -1434,22 +1620,14 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
 
       {/* Drag & Drop Overlay */}
       {isDraggingFile && (
-        <div className="absolute inset-0 z-50 bg-indigo-950/50 backdrop-blur-sm border-2 border-dashed border-indigo-400/70 m-3 rounded-2xl flex items-center justify-center pointer-events-none">
-          <div className="px-6 py-4 rounded-xl bg-slate-900/90 border border-white/15 shadow-2xl flex items-center gap-3 text-slate-100">
-            <span className="material-symbols-outlined text-[24px] text-indigo-400">add_photo_alternate</span>
+        <div className="absolute inset-0 z-50 bg-primary-container/50 backdrop-blur-sm border-2 border-dashed border-primary m-3 rounded-2xl flex items-center justify-center pointer-events-none">
+          <div className="px-6 py-4 rounded-xl bg-surface-container-high border border-outline-variant/40 shadow-2xl flex items-center gap-3 text-on-surface">
+            <span className="material-symbols-outlined text-[24px] text-primary">add_photo_alternate</span>
             <div>
               <div className="text-sm font-semibold">Suelta la imagen para insertarla en el pizarrón</div>
-              <div className="text-xs text-slate-400">PNG, JPG, WebP o SVG</div>
+              <div className="text-xs text-outline">PNG, JPG, WebP o SVG</div>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Toast Feedback */}
-      {notificationMsg && (
-        <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl bg-slate-900/95 backdrop-blur-xl text-slate-100 shadow-2xl flex items-center gap-2 border border-white/10 animate-fade-in text-xs font-medium pointer-events-none">
-          <span className="material-symbols-outlined text-[15px] text-indigo-400">info</span>
-          <span>{notificationMsg}</span>
         </div>
       )}
 
@@ -1459,7 +1637,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         id="canvas-viewport"
         onMouseDown={handleCanvasMouseDown}
         onWheel={handleWheel}
-        className={`absolute inset-0 overflow-hidden ${
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className={`absolute inset-0 overflow-hidden touch-none ${
           activeTool === 'pan' || isPanning
             ? 'cursor-grabbing'
             : activeTool === 'pen'
@@ -1472,16 +1653,17 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         }`}
       >
         {/* Subtle Ambient Depth */}
-        <div className="absolute -top-40 left-1/4 w-[520px] h-[520px] bg-indigo-500/[0.05] rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute bottom-0 right-1/4 w-[460px] h-[460px] bg-sky-500/[0.04] rounded-full blur-[130px] pointer-events-none" />
+        <div className="absolute -top-40 left-1/4 w-[520px] h-[520px] bg-primary/[0.05] rounded-full blur-[140px] pointer-events-none" />
+        <div className="absolute bottom-0 right-1/4 w-[460px] h-[460px] bg-info/[0.04] rounded-full blur-[130px] pointer-events-none" />
 
         {/* Scalable & Pannable Canvas Plane with Subtle Dot Grid */}
         <div
+          ref={spatialPlaneRef}
           id="spatial-plane"
           className="absolute inset-0 origin-top-left transition-transform duration-75 ease-out"
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-            backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px)',
+            backgroundImage: 'radial-gradient(color-mix(in srgb, var(--nx-outline) 25%, transparent) 1px, transparent 1px)',
             backgroundSize: '24px 24px',
             width: '5000px',
             height: '4000px',
@@ -1494,10 +1676,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
           >
             <defs>
               <marker id="arrow-muted" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-                <polygon points="0 0, 8 3, 0 6" fill="rgba(148, 163, 184, 0.5)" />
+                <polygon points="0 0, 8 3, 0 6" fill="rgba(148, 163, 184, 0.55)" />
               </marker>
               <marker id="arrow-active" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
-                <polygon points="0 0, 8 3, 0 6" fill="rgba(129, 140, 248, 0.85)" />
+                <polygon points="0 0, 8 3, 0 6" fill="rgba(129, 140, 248, 0.9)" />
               </marker>
             </defs>
 
@@ -1513,8 +1695,8 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   <path
                     d={path}
                     fill="none"
-                    stroke={isHighlighted ? 'rgba(129, 140, 248, 0.72)' : 'rgba(148, 163, 184, 0.25)'}
-                    strokeWidth={isHighlighted ? 2 : 1.5}
+                    stroke={isHighlighted ? 'rgba(129, 140, 248, 0.8)' : 'rgba(148, 163, 184, 0.35)'}
+                    strokeWidth={isHighlighted ? 2.2 : 1.5}
                     markerEnd={isHighlighted ? 'url(#arrow-active)' : 'url(#arrow-muted)'}
                     className={
                       activeTool === 'eraser'
@@ -1531,21 +1713,25 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   {conn.label && (
                     <g transform={`translate(${midX}, ${midY})`}>
                       <rect
-                        x={-(conn.label.length * 3.4 + 8)}
-                        y={-9}
-                        width={conn.label.length * 6.8 + 16}
-                        height={18}
-                        rx={5}
-                        fill="rgba(11, 16, 27, 0.88)"
-                        stroke={isHighlighted ? 'rgba(129, 140, 248, 0.35)' : 'rgba(255, 255, 255, 0.08)'}
+                        x={-(conn.label.length * 3.6 + 10)}
+                        y={-10}
+                        width={conn.label.length * 7.2 + 20}
+                        height={20}
+                        rx={6}
+                        style={{
+                          fill: 'var(--nx-surface-container-high)',
+                          stroke: isHighlighted ? 'var(--nx-primary)' : 'var(--nx-outline-variant)',
+                        }}
                         strokeWidth={1}
                       />
                       <text
                         x={0}
                         y={3.5}
-                        fill={isHighlighted ? '#c7d2fe' : '#94a3b8'}
-                        fontSize="10"
-                        fontWeight="500"
+                        style={{
+                          fill: isHighlighted ? 'var(--nx-primary)' : 'var(--nx-on-surface-variant)',
+                        }}
+                        fontSize="11"
+                        fontWeight="600"
                         textAnchor="middle"
                         className="select-none"
                       >
@@ -1593,7 +1779,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
             )}
           </svg>
 
-          {/* ================= CANVAS IMAGES (DRAGGABLE, PROPORTIONAL RESIZE, ROTATABLE, LOCKABLE) ================= */}
+          {/* ================= CANVAS IMAGES ================= */}
           {images.map((img) => {
             const isSelected = selectedElement === img.id;
             const isConnectSource = connectingFromId === img.id;
@@ -1607,7 +1793,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   setOpenNoteMenuId(null);
 
                   if (activeTool === 'eraser') {
-                    handleDelete(img.id);
+                    executeDeleteElement(img.id);
                     return;
                   }
 
@@ -1634,16 +1820,16 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 }}
                 className={`group absolute rounded-xl backdrop-blur-xl transition-shadow border ${
                   activeTool === 'eraser'
-                    ? 'hover:border-rose-400 hover:ring-2 hover:ring-rose-500/30 cursor-pointer'
+                    ? 'hover:border-danger hover:ring-2 hover:ring-danger/30 cursor-pointer'
                     : img.locked
                       ? 'cursor-default'
                       : 'cursor-grab active:cursor-grabbing'
                 } ${
                   isConnectSource
-                    ? 'border-sky-400 ring-2 ring-sky-400/35'
+                    ? 'border-info ring-2 ring-info/35'
                     : isSelected
-                      ? 'border-indigo-400/90 ring-2 ring-indigo-500/35 shadow-[0_14px_38px_rgba(79,70,229,0.22)]'
-                      : 'border-white/10 hover:border-white/25 shadow-[0_10px_30px_rgba(0,0,0,0.45)]'
+                      ? 'border-primary ring-2 ring-primary/35 shadow-lg'
+                      : 'border-outline-variant/40 hover:border-outline shadow-md'
                 }`}
                 style={{
                   left: `${img.x}px`,
@@ -1653,44 +1839,45 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   zIndex: isSelected ? img.zIndex + 10 : img.zIndex,
                 }}
               >
-                {/* Contextual Lightweight Floating Bar on Selected Image */}
+                {/* Contextual Floating Bar on Selected Image */}
                 {isSelected && (
                   <div
                     onMouseDown={(e) => e.stopPropagation()}
-                    className="absolute -top-11 left-1/2 -translate-x-1/2 flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-slate-900/95 backdrop-blur-xl border border-white/15 shadow-2xl z-50 whitespace-nowrap"
+                    className="absolute -top-11 left-1/2 -translate-x-1/2 flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-surface-container-high/95 backdrop-blur-xl border border-outline-variant/40 shadow-xl z-50 whitespace-nowrap"
                   >
                     <button
                       type="button"
                       onClick={() => handleResetImageSize(img.id)}
-                      className="h-7 px-2 rounded-lg text-[11px] font-medium text-slate-200 hover:bg-white/[0.08] flex items-center gap-1 transition-colors"
+                      className="h-7 px-2 rounded-lg text-[11px] font-medium text-on-surface hover:bg-surface-container-highest flex items-center gap-1 transition-colors cursor-pointer"
                       title="Ajustar tamaño"
                     >
-                      <span className="material-symbols-outlined text-[14px] text-indigo-400">
-                        aspect_ratio
-                      </span>
+                      <span className="material-symbols-outlined text-[14px] text-primary">aspect_ratio</span>
                       <span>Ajustar</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRotateImage(img.id)}
-                      className="h-7 w-7 rounded-lg text-slate-200 hover:bg-white/[0.08] flex items-center justify-center transition-colors"
+                      className="h-7 w-7 rounded-lg text-on-surface hover:bg-surface-container-highest flex items-center justify-center transition-colors cursor-pointer"
                       title="Rotar 90°"
+                      aria-label="Rotar 90 grados"
                     >
                       <span className="material-symbols-outlined text-[15px]">rotate_right</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleImageLayer(img.id, 'front')}
-                      className="h-7 w-7 rounded-lg text-slate-200 hover:bg-white/[0.08] flex items-center justify-center transition-colors"
+                      className="h-7 w-7 rounded-lg text-on-surface hover:bg-surface-container-highest flex items-center justify-center transition-colors cursor-pointer"
                       title="Traer al frente"
+                      aria-label="Traer al frente"
                     >
                       <span className="material-symbols-outlined text-[15px]">flip_to_front</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleImageLayer(img.id, 'back')}
-                      className="h-7 w-7 rounded-lg text-slate-200 hover:bg-white/[0.08] flex items-center justify-center transition-colors"
+                      className="h-7 w-7 rounded-lg text-on-surface hover:bg-surface-container-highest flex items-center justify-center transition-colors cursor-pointer"
                       title="Enviar atrás"
+                      aria-label="Enviar atrás"
                     >
                       <span className="material-symbols-outlined text-[15px]">flip_to_back</span>
                     </button>
@@ -1699,33 +1886,34 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                       onClick={() => {
                         setActiveTool('connect');
                         setConnectingFromId(img.id);
-                        showToast('Conector: selecciona el elemento destino');
+                        notify('Conector: selecciona el elemento destino', 'info');
                       }}
-                      className="h-7 w-7 rounded-lg text-slate-200 hover:bg-white/[0.08] flex items-center justify-center transition-colors"
+                      className="h-7 w-7 rounded-lg text-on-surface hover:bg-surface-container-highest flex items-center justify-center transition-colors cursor-pointer"
                       title="Conectar con otro nodo o nota"
+                      aria-label="Conectar imagen"
                     >
                       <span className="material-symbols-outlined text-[15px]">trending_flat</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleToggleImageLock(img.id)}
-                      className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors ${
-                        img.locked
-                          ? 'bg-amber-500/20 text-amber-300'
-                          : 'text-slate-200 hover:bg-white/[0.08]'
+                      className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                        img.locked ? 'bg-warning-container text-warning' : 'text-on-surface hover:bg-surface-container-highest'
                       }`}
                       title={img.locked ? 'Desbloquear posición' : 'Bloquear posición'}
+                      aria-label={img.locked ? 'Desbloquear imagen' : 'Bloquear imagen'}
                     >
                       <span className="material-symbols-outlined text-[15px]">
                         {img.locked ? 'lock' : 'lock_open'}
                       </span>
                     </button>
-                    <div className="w-px h-4 bg-white/10 mx-0.5" />
+                    <div className="w-px h-4 bg-outline-variant/40 mx-0.5" />
                     <button
                       type="button"
-                      onClick={() => handleDelete(img.id)}
-                      className="h-7 w-7 rounded-lg text-rose-400 hover:bg-rose-500/20 flex items-center justify-center transition-colors"
+                      onClick={() => requestDelete(img.id)}
+                      className="h-7 w-7 rounded-lg text-danger hover:bg-danger-container/60 flex items-center justify-center transition-colors cursor-pointer"
                       title="Eliminar imagen"
+                      aria-label="Eliminar imagen"
                     >
                       <span className="material-symbols-outlined text-[15px]">delete</span>
                     </button>
@@ -1733,12 +1921,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 )}
 
                 {/* Image Content Container */}
-                <div className="w-full h-full rounded-[11px] overflow-hidden bg-[#0b101b] flex items-center justify-center relative">
+                <div className="w-full h-full rounded-[11px] overflow-hidden bg-surface-container-low flex items-center justify-center relative">
                   {isBroken ? (
-                    <div className="flex flex-col items-center justify-center gap-1.5 p-4 text-center text-slate-400">
-                      <span className="material-symbols-outlined text-[24px] text-slate-500">
-                        broken_image
-                      </span>
+                    <div className="flex flex-col items-center justify-center gap-1.5 p-4 text-center text-outline">
+                      <span className="material-symbols-outlined text-[24px]">broken_image</span>
                       <span className="text-[11px] font-medium truncate max-w-full">{img.name}</span>
                     </div>
                   ) : (
@@ -1754,7 +1940,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   )}
 
                   {img.locked && (
-                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-slate-950/80 border border-white/10 text-amber-300 flex items-center gap-1 text-[10px]">
+                    <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-surface-container-high/90 border border-outline-variant/40 text-warning flex items-center gap-1 text-[11px]">
                       <span className="material-symbols-outlined text-[12px]">lock</span>
                     </span>
                   )}
@@ -1774,8 +1960,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                               : '-bottom-1.5 -right-1.5 cursor-nwse-resize';
 
                       return (
-                        <div
+                        <button
                           key={handle}
+                          type="button"
+                          aria-label={`Redimensionar esquina ${handle}`}
                           onMouseDown={(e) => {
                             e.stopPropagation();
                             preGestureSnapshotRef.current = createSnapshot();
@@ -1793,7 +1981,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                               aspectRatio: img.width / Math.max(1, img.height),
                             });
                           }}
-                          className={`absolute w-3 h-3 rounded-sm bg-white border-2 border-indigo-500 shadow ${posClass}`}
+                          className={`absolute w-3.5 h-3.5 rounded-sm bg-on-primary border-2 border-primary shadow ${posClass}`}
                           title="Redimensionar manteniendo proporción"
                         />
                       );
@@ -1817,7 +2005,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   setOpenNoteMenuId(null);
 
                   if (activeTool === 'eraser') {
-                    handleDelete(node.id);
+                    requestDelete(node.id);
                     return;
                   }
 
@@ -1840,12 +2028,12 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                     initY: node.y,
                   });
                 }}
-                className={`absolute rounded-xl bg-[#0f1624]/85 backdrop-blur-xl p-4 z-20 cursor-grab active:cursor-grabbing transition-all border ${
+                className={`absolute rounded-xl bg-surface-container/95 backdrop-blur-xl p-4 z-20 cursor-grab active:cursor-grabbing transition-all border ${
                   isConnectSource
-                    ? 'border-sky-400 ring-2 ring-sky-400/30'
+                    ? 'border-info ring-2 ring-info/30'
                     : isSelected
-                      ? 'border-indigo-400/80 ring-2 ring-indigo-500/30 bg-[#131c2e]/95 shadow-[0_12px_32px_rgba(79,70,229,0.2)]'
-                      : 'border-white/10 hover:border-white/20 shadow-[0_8px_28px_rgba(0,0,0,0.42)]'
+                      ? 'border-primary ring-2 ring-primary/30 bg-surface-container-high shadow-lg'
+                      : 'border-outline-variant/40 hover:border-outline shadow-md'
                 }`}
                 style={{
                   left: `${node.x}px`,
@@ -1855,37 +2043,37 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 }}
               >
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-slate-200">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-surface-container-highest/60 border border-outline-variant/30 text-on-surface">
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: node.accentColor }}
                     />
                     <span>{node.badge}</span>
                   </span>
-                  <span className="text-[11px] text-slate-400 tabular-nums shrink-0">{node.time}</span>
+                  <span className="text-[11px] text-outline tabular-nums shrink-0">{node.time}</span>
                 </div>
 
                 <div className="flex items-start gap-3">
                   <div
-                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border border-white/10 bg-white/[0.04]"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border border-outline-variant/30 bg-surface-container-low"
                     style={{ color: node.accentColor }}
                   >
                     <span className="material-symbols-outlined text-[18px]">{node.icon}</span>
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-sm font-semibold text-slate-100 leading-tight truncate">
+                    <h4 className="text-sm font-semibold text-on-surface leading-tight truncate">
                       {node.title}
                     </h4>
-                    <p className="text-xs text-slate-400 mt-1 leading-snug">{node.subtitle}</p>
+                    <p className="text-xs text-outline mt-1 leading-snug">{node.subtitle}</p>
                   </div>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-white/[0.08] flex items-center justify-between text-[11px] text-slate-400">
-                  <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <div className="mt-3 pt-2.5 border-t border-outline-variant/30 flex items-center justify-between text-[11px] text-outline">
+                  <span className="inline-flex items-center gap-1.5 text-tertiary font-medium">
+                    <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
                     {node.statusLabel}
                   </span>
-                  <span className="text-slate-500">Nodo Core</span>
+                  <span>Nodo Core</span>
                 </div>
               </div>
             );
@@ -1906,7 +2094,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   setOpenNoteMenuId(null);
 
                   if (activeTool === 'eraser') {
-                    handleDelete(s.id);
+                    executeDeleteElement(s.id);
                     return;
                   }
 
@@ -1937,16 +2125,16 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   s.type === 'circle' ? 'rounded-full' : 'rounded-xl'
                 } ${
                   activeTool === 'eraser'
-                    ? 'hover:border-rose-400 hover:ring-2 hover:ring-rose-500/30 cursor-pointer'
+                    ? 'hover:border-danger hover:ring-2 hover:ring-danger/30 cursor-pointer'
                     : 'cursor-grab active:cursor-grabbing'
                 } ${
                   isConnectSource
-                    ? 'border-sky-400 ring-2 ring-sky-400/30 bg-[#131c2e]/95'
+                    ? 'border-info ring-2 ring-info/30 bg-surface-container-high'
                     : isSelected
-                      ? 'border-indigo-400/80 ring-2 ring-indigo-500/30 bg-[#131c2e]/95 shadow-[0_12px_32px_rgba(79,70,229,0.2)]'
+                      ? 'border-primary ring-2 ring-primary/30 bg-surface-container-high shadow-lg'
                       : isCritical
-                        ? 'border-rose-400/35 bg-[#121623]/85 hover:border-rose-400/60 shadow-[0_8px_28px_rgba(0,0,0,0.42)]'
-                        : 'border-white/10 bg-[#0f1624]/85 hover:border-white/20 shadow-[0_8px_28px_rgba(0,0,0,0.42)]'
+                        ? 'border-danger/45 bg-surface-container/95 hover:border-danger shadow-md'
+                        : 'border-outline-variant/40 bg-surface-container/95 hover:border-outline shadow-md'
                 }`}
                 style={{
                   left: `${s.x}px`,
@@ -1955,7 +2143,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   height: `${s.height}px`,
                 }}
               >
-                <div className="flex items-center gap-1.5 mb-1.5 text-[11px] font-medium text-slate-400">
+                <div className="flex items-center gap-1.5 mb-1.5 text-[11px] font-medium text-outline">
                   <span className="material-symbols-outlined text-[16px]" style={{ color: s.color }}>
                     {s.type === 'circle'
                       ? 'circle'
@@ -1980,6 +2168,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   <input
                     autoFocus
                     type="text"
+                    aria-label="Editar etiqueta de nodo"
                     value={s.label}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -1992,14 +2181,16 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                       }
                       setEditingId(null);
                     }}
-                    className="w-full bg-slate-950/70 text-slate-100 text-center px-2 py-1 rounded border border-white/15 text-xs outline-none focus:border-indigo-400"
+                    className="w-full bg-surface text-on-surface text-center px-2 py-1 rounded border border-outline-variant/50 text-xs outline-none focus:border-primary"
                   />
                 ) : (
-                  <span className="text-xs font-semibold text-slate-100 leading-snug px-1">{s.label}</span>
+                  <span className="text-xs font-semibold text-on-surface leading-snug px-1">{s.label}</span>
                 )}
 
                 {isSelected && (
-                  <div
+                  <button
+                    type="button"
+                    aria-label="Redimensionar nodo"
                     onMouseDown={(e) => {
                       e.stopPropagation();
                       preGestureSnapshotRef.current = createSnapshot();
@@ -2016,11 +2207,11 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                         initHeight: s.height,
                       });
                     }}
-                    className="absolute bottom-1 right-1 w-4 h-4 bg-indigo-500 rounded cursor-se-resize flex items-center justify-center shadow"
+                    className="absolute bottom-1 right-1 w-4 h-4 bg-primary rounded cursor-se-resize flex items-center justify-center shadow"
                     title="Arrastra para redimensionar"
                   >
-                    <span className="material-symbols-outlined text-[10px] text-white">open_in_full</span>
-                  </div>
+                    <span className="material-symbols-outlined text-[11px] text-on-primary">open_in_full</span>
+                  </button>
                 )}
               </div>
             );
@@ -2044,7 +2235,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                   e.stopPropagation();
 
                   if (activeTool === 'eraser') {
-                    handleDelete(note.id);
+                    executeDeleteElement(note.id);
                     return;
                   }
 
@@ -2073,16 +2264,16 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 }}
                 className={`group absolute p-4 rounded-xl backdrop-blur-xl transition-all z-20 border flex flex-col justify-between ${
                   activeTool === 'eraser'
-                    ? 'hover:border-rose-400 hover:ring-2 hover:ring-rose-500/30 cursor-pointer'
+                    ? 'hover:border-danger hover:ring-2 hover:ring-danger/30 cursor-pointer'
                     : 'cursor-grab active:cursor-grabbing'
                 } ${
                   isConnectSource
-                    ? 'border-sky-400 ring-2 ring-sky-400/30 bg-[#131c2e]/95'
+                    ? 'border-info ring-2 ring-info/30 bg-surface-container-high'
                     : isSelected
-                      ? 'border-indigo-400/80 ring-2 ring-indigo-500/30 bg-[#131c2e]/95 shadow-[0_14px_36px_rgba(79,70,229,0.2)]'
+                      ? 'border-primary ring-2 ring-primary/30 bg-surface-container-high shadow-lg'
                       : isCritical
-                        ? 'border-amber-400/35 bg-[#131826]/85 hover:border-amber-400/60 shadow-[0_8px_28px_rgba(0,0,0,0.42)]'
-                        : 'border-white/10 bg-[#0f1624]/85 hover:border-white/20 shadow-[0_8px_28px_rgba(0,0,0,0.42)]'
+                        ? 'border-warning/45 bg-surface-container/95 hover:border-warning shadow-md'
+                        : 'border-outline-variant/40 bg-surface-container/95 hover:border-outline shadow-md'
                 }`}
                 style={{
                   left: `${note.x}px`,
@@ -2093,7 +2284,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2.5">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-slate-200 truncate">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-surface-container-highest/60 border border-outline-variant/30 text-on-surface truncate">
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
                         style={{ backgroundColor: note.color }}
@@ -2102,7 +2293,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                     </span>
 
                     <div className="flex items-center gap-1 shrink-0 relative">
-                      <span className="text-[11px] text-slate-400 tabular-nums">{note.time}</span>
+                      <span className="text-[11px] text-outline tabular-nums">{note.time}</span>
                       <button
                         type="button"
                         onMouseDown={(e) => e.stopPropagation()}
@@ -2111,10 +2302,11 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                           setSelectedElement(note.id);
                           setOpenNoteMenuId(isMenuOpen ? null : note.id);
                         }}
-                        className={`p-0.5 rounded text-slate-400 hover:text-slate-100 hover:bg-white/10 transition-opacity ${
+                        className={`p-1 rounded text-outline hover:text-on-surface hover:bg-surface-container-highest transition-opacity cursor-pointer ${
                           isSelected || isMenuOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                         }`}
                         title="Opciones de nota"
+                        aria-label="Opciones de nota"
                       >
                         <span className="material-symbols-outlined text-[16px]">more_horiz</span>
                       </button>
@@ -2122,7 +2314,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                       {isMenuOpen && (
                         <div
                           onMouseDown={(e) => e.stopPropagation()}
-                          className="absolute top-full right-0 mt-1.5 w-44 rounded-xl bg-[#0d1320]/95 backdrop-blur-xl border border-white/10 shadow-2xl p-1 z-50 text-xs"
+                          className="absolute top-full right-0 mt-1.5 w-48 rounded-xl bg-surface-container-high/95 backdrop-blur-xl border border-outline-variant/40 shadow-2xl p-1 z-50 text-xs"
                         >
                           <button
                             type="button"
@@ -2130,9 +2322,9 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                               e.stopPropagation();
                               handleLinkWithAgenda(note);
                             }}
-                            className="w-full px-2.5 py-1.5 rounded-lg text-left text-slate-200 hover:bg-white/[0.07] flex items-center gap-2 transition-colors"
+                            className="w-full px-2.5 py-2 rounded-lg text-left text-on-surface hover:bg-surface-container-highest flex items-center gap-2 transition-colors cursor-pointer"
                           >
-                            <span className="material-symbols-outlined text-[15px] text-indigo-400">
+                            <span className="material-symbols-outlined text-[15px] text-primary">
                               event_upcoming
                             </span>
                             <span>Vincular Agenda</span>
@@ -2145,9 +2337,9 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                               setEditingId(note.id);
                               setOpenNoteMenuId(null);
                             }}
-                            className="w-full px-2.5 py-1.5 rounded-lg text-left text-slate-200 hover:bg-white/[0.07] flex items-center gap-2 transition-colors"
+                            className="w-full px-2.5 py-2 rounded-lg text-left text-on-surface hover:bg-surface-container-highest flex items-center gap-2 transition-colors cursor-pointer"
                           >
-                            <span className="material-symbols-outlined text-[15px] text-slate-400">edit</span>
+                            <span className="material-symbols-outlined text-[15px] text-outline">edit</span>
                             <span>Editar contenido</span>
                           </button>
                           <button
@@ -2156,21 +2348,21 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                               e.stopPropagation();
                               handleDuplicate(note);
                             }}
-                            className="w-full px-2.5 py-1.5 rounded-lg text-left text-slate-200 hover:bg-white/[0.07] flex items-center gap-2 transition-colors"
+                            className="w-full px-2.5 py-2 rounded-lg text-left text-on-surface hover:bg-surface-container-highest flex items-center gap-2 transition-colors cursor-pointer"
                           >
-                            <span className="material-symbols-outlined text-[15px] text-slate-400">
+                            <span className="material-symbols-outlined text-[15px] text-outline">
                               content_copy
                             </span>
                             <span>Duplicar</span>
                           </button>
-                          <div className="my-1 border-t border-white/10" />
+                          <div className="my-1 border-t border-outline-variant/30" />
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDelete(note.id);
+                              requestDelete(note.id);
                             }}
-                            className="w-full px-2.5 py-1.5 rounded-lg text-left text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 transition-colors"
+                            className="w-full px-2.5 py-2 rounded-lg text-left text-danger hover:bg-danger-container/50 flex items-center gap-2 transition-colors cursor-pointer"
                           >
                             <span className="material-symbols-outlined text-[15px]">delete</span>
                             <span>Eliminar</span>
@@ -2180,12 +2372,13 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                     </div>
                   </div>
 
-                  <h5 className="font-semibold text-xs tracking-wide mb-1 text-slate-100">{note.title}</h5>
+                  <h5 className="font-semibold text-xs tracking-wide mb-1 text-on-surface">{note.title}</h5>
 
                   {isEditing ? (
                     <textarea
                       autoFocus
                       rows={3}
+                      aria-label="Editar contenido de nota"
                       value={note.content}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -2200,17 +2393,17 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                         }
                         setEditingId(null);
                       }}
-                      className="w-full bg-slate-950/70 text-slate-100 p-2 rounded-lg border border-white/15 text-xs outline-none focus:border-indigo-400 resize-none"
+                      className="w-full bg-surface text-on-surface p-2 rounded-lg border border-outline-variant/50 text-xs outline-none focus:border-primary resize-none"
                     />
                   ) : (
-                    <p className="text-xs leading-relaxed text-slate-300">{note.content}</p>
+                    <p className="text-xs leading-relaxed text-on-surface-variant">{note.content}</p>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-white/[0.08] text-[11px] text-slate-400">
+                <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-outline-variant/30 text-[11px] text-outline">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <div
-                      className="w-4 h-4 rounded-full text-white flex items-center justify-center font-semibold text-[9px] shrink-0"
+                      className="w-5 h-5 rounded-full text-white flex items-center justify-center font-semibold text-[11px] shrink-0"
                       style={{ backgroundColor: note.authorColor }}
                     >
                       {note.authorLetter}
@@ -2226,7 +2419,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                         e.stopPropagation();
                         handleLinkWithAgenda(note);
                       }}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-400/25 text-[10px] font-medium transition-colors shrink-0"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-container/60 hover:bg-primary-container text-primary border border-primary/30 text-[11px] font-medium transition-colors shrink-0 cursor-pointer"
                       title="Vincular con la Agenda"
                     >
                       <span className="material-symbols-outlined text-[12px]">event_upcoming</span>
@@ -2236,7 +2429,9 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 </div>
 
                 {isSelected && (
-                  <div
+                  <button
+                    type="button"
+                    aria-label="Redimensionar nota"
                     onMouseDown={(e) => {
                       e.stopPropagation();
                       preGestureSnapshotRef.current = createSnapshot();
@@ -2253,11 +2448,11 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                         initHeight: note.height || 178,
                       });
                     }}
-                    className="absolute bottom-1 right-1 w-4 h-4 bg-indigo-500 rounded cursor-se-resize flex items-center justify-center shadow"
+                    className="absolute bottom-1 right-1 w-4 h-4 bg-primary rounded cursor-se-resize flex items-center justify-center shadow"
                     title="Arrastra para redimensionar nota"
                   >
-                    <span className="material-symbols-outlined text-[10px] text-white">open_in_full</span>
-                  </div>
+                    <span className="material-symbols-outlined text-[11px] text-on-primary">open_in_full</span>
+                  </button>
                 )}
               </div>
             );
@@ -2265,9 +2460,57 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         </div>
       </div>
 
-      {/* ================= UNIFIED MIRO-STYLE TOP TOOLBAR ================= */}
+      {/* ================= TOP UTILITY / DESKTOP TOOLBAR ================= */}
       <div className="absolute top-2.5 sm:top-4 left-2.5 right-2.5 sm:left-4 sm:right-4 z-40 flex flex-col items-start gap-2 pointer-events-none select-none">
-        <div className="pointer-events-auto w-full flex flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 px-2 py-1.5 rounded-2xl bg-slate-900/85 backdrop-blur-xl shadow-2xl border border-white/10">
+        {/* Mobile Compact Top Utility Bar */}
+        <div className="md:hidden pointer-events-auto w-full flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-2xl bg-surface-container-high/95 backdrop-blur-xl shadow-lg border border-outline-variant/40">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={past.length === 0}
+              className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-on-surface disabled:opacity-40 cursor-pointer"
+              aria-label="Deshacer"
+            >
+              <span className="material-symbols-outlined text-[20px]">undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={future.length === 0}
+              className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-on-surface disabled:opacity-40 cursor-pointer"
+              aria-label="Rehacer"
+            >
+              <span className="material-symbols-outlined text-[20px]">redo</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => centerViewOnContent(systemNodes, stickyNotes, shapes, images, true, false)}
+              className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-primary cursor-pointer"
+              aria-label="Ajustar a pantalla"
+            >
+              <span className="material-symbols-outlined text-[20px]">fit_screen</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleExportPNG}
+              disabled={isExportingPNG}
+              className="min-h-[44px] px-2.5 rounded-xl flex items-center gap-1 text-xs font-semibold text-on-surface hover:bg-surface-container-highest cursor-pointer"
+              aria-label="Exportar PNG"
+            >
+              <span className="material-symbols-outlined text-[18px]">download</span>
+              <span>PNG</span>
+            </button>
+            <Button size="sm" variant="primary" icon="save" onClick={handleSaveLocal}>
+              Guardar
+            </Button>
+          </div>
+        </div>
+
+        {/* Desktop Unified Toolbar */}
+        <div className="hidden md:flex pointer-events-auto w-full flex-wrap lg:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 px-2 py-1.5 rounded-2xl bg-surface-container-high/95 backdrop-blur-xl shadow-xl border border-outline-variant/40">
           {/* Primary Canvas Tools */}
           <div className="flex flex-wrap items-center gap-1">
             <button
@@ -2276,10 +2519,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 setActiveTool('select');
                 setConnectingFromId(null);
               }}
-              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTool === 'select'
-                  ? 'bg-indigo-500 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                  ? 'bg-primary text-on-primary shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
               }`}
               title="Seleccionar y mover elementos"
             >
@@ -2293,10 +2536,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 setActiveTool('pan');
                 setConnectingFromId(null);
               }}
-              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTool === 'pan'
-                  ? 'bg-indigo-500 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                  ? 'bg-primary text-on-primary shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
               }`}
               title="Mover lienzo (Mano)"
             >
@@ -2304,7 +2547,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
               <span>Mover</span>
             </button>
 
-            <div className="w-px h-5 bg-white/10 mx-1 shrink-0" />
+            <div className="w-px h-5 bg-outline-variant/40 mx-1 shrink-0" />
 
             <button
               type="button"
@@ -2312,12 +2555,12 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 setActiveTool('note');
                 setShowShapesMenu(false);
                 setShowImageModal(false);
-                showToast('Haz clic en el lienzo para colocar una nota');
+                notify('Haz clic en el lienzo para colocar una nota', 'info');
               }}
-              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTool === 'note'
-                  ? 'bg-indigo-500 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                  ? 'bg-primary text-on-primary shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
               }`}
               title="Crear nota adhesiva"
             >
@@ -2331,10 +2574,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 setShowShapesMenu((prev) => !prev);
                 setShowImageModal(false);
               }}
-              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 showShapesMenu || isShapeToolActive
-                  ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/30'
-                  : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                  ? 'bg-primary-container text-primary border border-primary/30'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
               }`}
               title="Crear nodo o forma"
             >
@@ -2349,12 +2592,12 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 setConnectingFromId(null);
                 setShowShapesMenu(false);
                 setShowImageModal(false);
-                showToast('Conectar: selecciona el origen y luego el destino');
+                notify('Conectar: selecciona el origen y luego el destino', 'info');
               }}
-              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTool === 'connect'
-                  ? 'bg-indigo-500 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                  ? 'bg-primary text-on-primary shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
               }`}
               title="Conectar nodos, notas o imágenes"
             >
@@ -2369,17 +2612,17 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 setShowShapesMenu(false);
                 setShowImageModal(false);
               }}
-              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTool === 'pen'
-                  ? 'bg-indigo-500 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                  ? 'bg-primary text-on-primary shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
               }`}
               title="Lápiz de dibujo libre"
             >
               <span className="material-symbols-outlined text-[16px]">draw</span>
               <span>Lápiz</span>
               <span
-                className="w-2 h-2 rounded-full border border-white/30 shrink-0"
+                className="w-2 h-2 rounded-full border border-outline-variant shrink-0"
                 style={{ backgroundColor: penColor }}
               />
             </button>
@@ -2390,10 +2633,10 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 setShowImageModal((prev) => !prev);
                 setShowShapesMenu(false);
               }}
-              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 showImageModal
-                  ? 'bg-indigo-500 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                  ? 'bg-primary text-on-primary shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
               }`}
               title="Insertar imagen (archivo, URL, arrastrar o Ctrl+V)"
             >
@@ -2407,12 +2650,12 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 setActiveTool((prev) => (prev === 'eraser' ? 'select' : 'eraser'));
                 setShowShapesMenu(false);
                 setShowImageModal(false);
-                showToast('Modo borrar: haz clic en cualquier trazo, enlace, nota o imagen');
+                notify('Modo borrar: haz clic en cualquier trazo, enlace, nota o imagen', 'info');
               }}
-              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTool === 'eraser'
-                  ? 'bg-rose-500/85 text-white shadow-sm'
-                  : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                  ? 'bg-danger text-white shadow-sm'
+                  : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
               }`}
               title="Borrar elementos, enlaces o trazos"
             >
@@ -2421,16 +2664,16 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
             </button>
           </div>
 
-          {/* Right Group: History, Organize, AI, Focus, Status & Save */}
-          <div className="flex flex-wrap items-center gap-1 shrink-0 sm:pl-2 sm:border-l sm:border-white/10">
+          {/* Right Group */}
+          <div className="flex flex-wrap items-center gap-1 shrink-0 sm:pl-2 sm:border-l sm:border-outline-variant/40">
             <button
               type="button"
               onClick={handleUndo}
               disabled={past.length === 0}
               className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
                 past.length > 0
-                  ? 'text-slate-200 hover:text-white hover:bg-white/[0.08]'
-                  : 'text-slate-600 cursor-not-allowed opacity-50'
+                  ? 'text-on-surface hover:bg-surface-container-highest cursor-pointer'
+                  : 'text-outline cursor-not-allowed opacity-45'
               }`}
               title="Deshacer (Ctrl/Cmd + Z)"
               aria-label="Deshacer"
@@ -2444,8 +2687,8 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
               disabled={future.length === 0}
               className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
                 future.length > 0
-                  ? 'text-slate-200 hover:text-white hover:bg-white/[0.08]'
-                  : 'text-slate-600 cursor-not-allowed opacity-50'
+                  ? 'text-on-surface hover:bg-surface-container-highest cursor-pointer'
+                  : 'text-outline cursor-not-allowed opacity-45'
               }`}
               title="Rehacer (Ctrl/Cmd + Shift + Z)"
               aria-label="Rehacer"
@@ -2453,76 +2696,83 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
               <span className="material-symbols-outlined text-[17px]">redo</span>
             </button>
 
-            <div className="w-px h-5 bg-white/10 mx-0.5 shrink-0" />
+            <div className="w-px h-5 bg-outline-variant/40 mx-0.5 shrink-0" />
 
             <button
               type="button"
               onClick={handleAutoOrganize}
-              className="h-8 px-2.5 rounded-xl text-slate-200 hover:text-white hover:bg-white/[0.07] flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+              className="h-8 px-2.5 rounded-xl text-on-surface hover:bg-surface-container-highest flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Auto-organizar elementos en cuadrícula"
             >
-              <span className="material-symbols-outlined text-[16px] text-indigo-400">grid_view</span>
+              <span className="material-symbols-outlined text-[16px] text-primary">grid_view</span>
               <span className="hidden xl:inline">Auto-organizar</span>
             </button>
 
             <button
               type="button"
+              onClick={handleExportPNG}
+              disabled={isExportingPNG}
+              className="h-8 px-2.5 rounded-xl text-on-surface hover:bg-surface-container-highest flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              title="Exportar pizarrón como imagen PNG"
+            >
+              <span className="material-symbols-outlined text-[16px] text-tertiary">download</span>
+              <span className="hidden xl:inline">{isExportingPNG ? 'Exportando...' : 'Exportar PNG'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleGenerateAI}
-              className="h-8 px-2 sm:px-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-400/25 flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+              className="h-8 px-2.5 rounded-xl bg-primary-container/60 hover:bg-primary-container text-primary border border-primary/30 flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Generar nodo de arquitectura con IA"
             >
               <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
-              <span className="hidden sm:inline">Generar con IA</span>
-              <span className="sm:hidden">IA</span>
+              <span className="hidden lg:inline">Generar con IA</span>
+              <span className="lg:hidden">IA</span>
             </button>
 
             {onToggleFocusMode && (
               <button
                 type="button"
                 onClick={onToggleFocusMode}
-                className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+                className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                   isFocusMode
-                    ? 'bg-indigo-500 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-white/[0.07]'
+                    ? 'bg-primary text-on-primary'
+                    : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest'
                 }`}
                 title={isFocusMode ? 'Salir de Modo Focus' : 'Modo Focus'}
+                aria-label={isFocusMode ? 'Salir de Modo Focus' : 'Modo Focus'}
               >
                 <span className="material-symbols-outlined text-[17px]">fullscreen</span>
               </button>
             )}
 
-            <div className="w-px h-5 bg-white/10 mx-0.5 shrink-0" />
+            <div className="w-px h-5 bg-outline-variant/40 mx-0.5 shrink-0" />
 
             <button
               type="button"
               onClick={() => {
                 setIsForcedOffline(!isForcedOffline);
-                showToast(
+                notify(
                   !isForcedOffline
                     ? 'Modo sin conexión activado (guardado local)'
-                    : 'Conectado a Nexus Cloud'
+                    : 'Conectado a Nexus Cloud',
+                  'info'
                 );
               }}
-              className="h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.07] transition-colors whitespace-nowrap shrink-0"
+              className="h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-medium text-on-surface hover:bg-surface-container-highest transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Estado de conexión"
             >
               <span
                 className={`w-2 h-2 rounded-full shrink-0 ${
-                  isOnline && !isForcedOffline ? 'bg-emerald-400' : 'bg-amber-400'
+                  isOnline && !isForcedOffline ? 'bg-tertiary' : 'bg-warning'
                 }`}
               />
               <span>{isOnline && !isForcedOffline ? 'En Línea' : 'Sin Conexión'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleSaveLocal}
-              className="h-8 px-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-              title={`Guardar pizarrón (${lastSaved})`}
-            >
-              <span className="material-symbols-outlined text-[15px]">save</span>
-              <span>Guardar</span>
-            </button>
+            <Button size="sm" variant="primary" icon="save" onClick={handleSaveLocal} title={`Guardar (${lastSaved})`}>
+              Guardar
+            </Button>
           </div>
         </div>
 
@@ -2530,56 +2780,26 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         {showShapesMenu && (
           <div
             onMouseDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto ml-0 sm:ml-44 w-52 max-w-[calc(100vw-1.5rem)] rounded-xl bg-[#0d1320]/95 backdrop-blur-xl shadow-2xl border border-white/10 p-1.5 flex flex-col gap-0.5 z-50 text-xs animate-fade-in"
+            className="pointer-events-auto ml-0 md:ml-44 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl bg-surface-container-high/95 backdrop-blur-xl shadow-2xl border border-outline-variant/40 p-1.5 flex flex-col gap-0.5 z-50 text-xs"
           >
-            <button
-              type="button"
-              onClick={() => addShape('rect')}
-              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] text-slate-200 flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[16px] text-indigo-400">crop_square</span>
-              <span>Microservicio</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => addShape('circle')}
-              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] text-slate-200 flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[16px] text-sky-400">circle</span>
-              <span>Worker P2P</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => addShape('diamond')}
-              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] text-slate-200 flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[16px] text-rose-400">diamond</span>
-              <span>Decisión / Gateway</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => addShape('hexagon')}
-              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] text-slate-200 flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[16px] text-emerald-400">hexagon</span>
-              <span>Contenedor K8s</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => addShape('database')}
-              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] text-slate-200 flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[16px] text-purple-400">dns</span>
-              <span>Base de Datos</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => addShape('star')}
-              className="px-2.5 py-1.5 rounded-lg text-left hover:bg-white/[0.07] text-slate-200 flex items-center gap-2"
-            >
-              <span className="material-symbols-outlined text-[16px] text-amber-400">star</span>
-              <span>Hito Clave</span>
-            </button>
+            {[
+              { type: 'rect' as const, icon: 'crop_square', colorClass: 'text-primary', label: 'Microservicio' },
+              { type: 'circle' as const, icon: 'circle', colorClass: 'text-info', label: 'Worker P2P' },
+              { type: 'diamond' as const, icon: 'diamond', colorClass: 'text-danger', label: 'Decisión / Gateway' },
+              { type: 'hexagon' as const, icon: 'hexagon', colorClass: 'text-tertiary', label: 'Contenedor K8s' },
+              { type: 'database' as const, icon: 'dns', colorClass: 'text-secondary', label: 'Base de Datos' },
+              { type: 'star' as const, icon: 'star', colorClass: 'text-warning', label: 'Hito Clave' },
+            ].map((item) => (
+              <button
+                key={item.type}
+                type="button"
+                onClick={() => addShape(item.type)}
+                className="px-2.5 py-2 rounded-lg text-left hover:bg-surface-container-highest text-on-surface flex items-center gap-2 cursor-pointer"
+              >
+                <span className={`material-symbols-outlined text-[16px] ${item.colorClass}`}>{item.icon}</span>
+                <span>{item.label}</span>
+              </button>
+            ))}
           </div>
         )}
 
@@ -2587,14 +2807,15 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         {showImageModal && (
           <div
             onMouseDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto ml-0 sm:ml-72 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl bg-[#0d1320]/95 backdrop-blur-xl shadow-2xl border border-white/10 p-3.5 z-50 space-y-3 text-xs animate-fade-in"
+            className="pointer-events-auto ml-0 md:ml-72 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl bg-surface-container-high/95 backdrop-blur-xl shadow-2xl border border-outline-variant/40 p-3.5 z-50 space-y-3 text-xs"
           >
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-100">Añadir imagen al pizarrón</span>
+              <span className="font-semibold text-on-surface">Añadir imagen al pizarrón</span>
               <button
                 type="button"
                 onClick={() => setShowImageModal(false)}
-                className="text-slate-400 hover:text-slate-100 p-0.5 rounded"
+                className="text-outline hover:text-on-surface p-1 rounded cursor-pointer"
+                aria-label="Cerrar panel de imagen"
               >
                 <span className="material-symbols-outlined text-[16px]">close</span>
               </button>
@@ -2603,9 +2824,9 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="w-full py-2.5 px-3 rounded-lg border border-dashed border-white/20 hover:border-indigo-400/60 bg-white/[0.03] hover:bg-indigo-500/10 text-slate-200 flex items-center justify-center gap-2 transition-colors font-medium"
+              className="w-full py-2.5 px-3 rounded-lg border border-dashed border-outline-variant hover:border-primary bg-surface-container-low hover:bg-primary-container/20 text-on-surface flex items-center justify-center gap-2 transition-colors font-medium cursor-pointer"
             >
-              <span className="material-symbols-outlined text-[18px] text-indigo-400">upload_file</span>
+              <span className="material-symbols-outlined text-[18px] text-primary">upload_file</span>
               <span>Subir desde dispositivo (PNG, JPG, WebP, SVG)</span>
             </button>
 
@@ -2617,46 +2838,40 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 insertImageOnCanvas(cleanUrl, 'Imagen externa');
                 setImageUrlInput('');
               }}
-              className="space-y-1.5"
+              className="space-y-2"
             >
-              <label className="text-[11px] text-slate-400 block">O pegar URL de imagen</label>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="url"
-                  value={imageUrlInput}
-                  onChange={(e) => setImageUrlInput(e.target.value)}
-                  placeholder="https://ejemplo.com/diagrama.png"
-                  className="flex-1 bg-[#070b14] border border-white/10 focus:border-indigo-400 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 outline-none"
-                />
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-xs whitespace-nowrap"
-                >
-                  Insertar
-                </button>
-              </div>
+              <Input
+                label="O pegar URL de imagen"
+                type="url"
+                value={imageUrlInput}
+                onChange={(e) => setImageUrlInput(e.target.value)}
+                placeholder="https://ejemplo.com/diagrama.png"
+              />
+              <Button type="submit" size="sm" variant="primary" className="w-full">
+                Insertar
+              </Button>
             </form>
 
-            <p className="text-[11px] text-slate-400 leading-snug">
+            <p className="text-[11px] text-outline leading-snug">
               También puedes arrastrar archivos al lienzo o pegar con Ctrl/Cmd + V.
             </p>
           </div>
         )}
 
-        {/* Pen Sub-Bar (Color Palette + Stroke Widths) */}
+        {/* Pen Sub-Bar */}
         {activeTool === 'pen' && (
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2 sm:gap-3 px-3 py-1.5 rounded-xl bg-slate-900/90 backdrop-blur-xl border border-white/10 shadow-xl animate-fade-in max-w-full">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2 sm:gap-3 px-3 py-1.5 rounded-xl bg-surface-container-high/95 backdrop-blur-xl border border-outline-variant/40 shadow-xl max-w-full">
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-medium text-slate-400 mr-1">Color</span>
+              <span className="text-[11px] font-medium text-outline mr-1">Color</span>
               {PEN_COLORS.map((c) => (
                 <button
                   key={c.hex}
                   type="button"
                   onClick={() => setPenColor(c.hex)}
-                  className={`w-5 h-5 rounded-full border-2 transition-transform ${
+                  className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
                     penColor === c.hex
-                      ? 'scale-110 border-white ring-2 ring-indigo-400/50'
-                      : 'border-white/20 hover:scale-105'
+                      ? 'scale-110 border-on-surface ring-2 ring-primary/50'
+                      : 'border-outline-variant hover:scale-105'
                   }`}
                   style={{ backgroundColor: c.hex }}
                   title={c.name}
@@ -2665,19 +2880,19 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
               ))}
             </div>
 
-            <div className="w-px h-4 bg-white/10" />
+            <div className="w-px h-4 bg-outline-variant/40" />
 
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-medium text-slate-400 mr-1">Grosor</span>
+              <span className="text-[11px] font-medium text-outline mr-1">Grosor</span>
               {PEN_WIDTHS.map((w) => (
                 <button
                   key={w.value}
                   type="button"
                   onClick={() => setPenWidth(w.value)}
-                  className={`h-7 px-2 rounded-lg flex items-center gap-1.5 text-[11px] font-medium transition-colors ${
+                  className={`h-7 px-2 rounded-lg flex items-center gap-1.5 text-[11px] font-medium transition-colors cursor-pointer ${
                     penWidth === w.value
-                      ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/40'
-                      : 'text-slate-300 hover:bg-white/[0.06]'
+                      ? 'bg-primary-container text-primary border border-primary/40'
+                      : 'text-on-surface-variant hover:bg-surface-container-highest'
                   }`}
                   title={`Trazo ${w.label.toLowerCase()}`}
                 >
@@ -2697,18 +2912,73 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
         )}
       </div>
 
-      {/* ================= BOTTOM LEFT ZOOM & FIT-TO-SCREEN DOCK ================= */}
-      <div className="absolute bottom-3 left-3 sm:bottom-5 sm:left-5 z-40 flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-900/85 backdrop-blur-xl shadow-2xl border border-white/10 select-none">
+      {/* ================= COMPACT MOBILE BOTTOM TOOLBAR (<768px) ================= */}
+      <div className="md:hidden fixed bottom-3 inset-x-3 z-40 flex items-center justify-around gap-1 px-2 py-1.5 rounded-2xl bg-surface-container-high/95 backdrop-blur-xl shadow-2xl border border-outline-variant/40">
+        {[
+          { id: 'select' as const, icon: 'near_me', label: 'Mover' },
+          { id: 'pan' as const, icon: 'pan_tool', label: 'Lienzo' },
+          { id: 'note' as const, icon: 'sticky_note_2', label: 'Nota' },
+          { id: 'pen' as const, icon: 'draw', label: 'Lápiz' },
+        ].map((tool) => (
+          <button
+            key={tool.id}
+            type="button"
+            onClick={() => {
+              setActiveTool(tool.id);
+              setShowShapesMenu(false);
+              setShowImageModal(false);
+            }}
+            className={`min-h-[44px] flex-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+              activeTool === tool.id
+                ? 'bg-primary text-on-primary'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">{tool.icon}</span>
+            <span>{tool.label}</span>
+          </button>
+        ))}
         <button
-          className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-100 flex items-center justify-center hover:bg-white/[0.07] transition-colors"
+          type="button"
+          onClick={() => {
+            setShowShapesMenu((prev) => !prev);
+            setShowImageModal(false);
+          }}
+          className={`min-h-[44px] flex-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+            showShapesMenu ? 'bg-primary-container text-primary' : 'text-on-surface-variant'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[18px]">category</span>
+          <span>Nodo</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setShowImageModal((prev) => !prev);
+            setShowShapesMenu(false);
+          }}
+          className={`min-h-[44px] flex-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+            showImageModal ? 'bg-primary-container text-primary' : 'text-on-surface-variant'
+          }`}
+        >
+          <span className="material-symbols-outlined text-[18px]">image</span>
+          <span>Foto</span>
+        </button>
+      </div>
+
+      {/* ================= BOTTOM LEFT ZOOM & FIT-TO-SCREEN DOCK (Desktop/Tablet) ================= */}
+      <div className="hidden md:flex absolute bottom-5 left-5 z-40 items-center gap-1 px-2 py-1.5 rounded-xl bg-surface-container-high/95 backdrop-blur-xl shadow-xl border border-outline-variant/40 select-none">
+        <button
+          className="w-8 h-8 rounded-lg text-outline hover:text-on-surface flex items-center justify-center hover:bg-surface-container-highest transition-colors cursor-pointer"
           type="button"
           onClick={handleZoomOut}
           title="Alejar zoom"
+          aria-label="Alejar zoom"
         >
           <span className="material-symbols-outlined text-[16px]">remove</span>
         </button>
         <button
-          className="px-2 font-mono tabular-nums text-xs font-semibold text-slate-200 hover:text-indigo-300 transition-colors"
+          className="px-2 font-mono tabular-nums text-xs font-semibold text-on-surface hover:text-primary transition-colors cursor-pointer"
           type="button"
           onClick={handleZoomReset}
           title="Restablecer zoom al 100%"
@@ -2716,38 +2986,41 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
           {Math.round(zoom * 100)}%
         </button>
         <button
-          className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-100 flex items-center justify-center hover:bg-white/[0.07] transition-colors"
+          className="w-8 h-8 rounded-lg text-outline hover:text-on-surface flex items-center justify-center hover:bg-surface-container-highest transition-colors cursor-pointer"
           type="button"
           onClick={handleZoomIn}
           title="Acercar zoom"
+          aria-label="Acercar zoom"
         >
           <span className="material-symbols-outlined text-[16px]">add</span>
         </button>
 
-        <div className="w-px h-4 bg-white/10 mx-1" />
+        <div className="w-px h-4 bg-outline-variant/40 mx-1" />
 
         <button
           type="button"
           onClick={() => centerViewOnContent(systemNodes, stickyNotes, shapes, images, true, false)}
-          className="h-7 px-2 sm:px-2.5 rounded-lg text-slate-200 hover:text-white hover:bg-white/[0.08] flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap"
+          className="h-8 px-2.5 rounded-lg text-on-surface hover:bg-surface-container-highest flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
           title="Ajustar vista a todo el contenido"
         >
-          <span className="material-symbols-outlined text-[15px] text-indigo-400">fit_screen</span>
-          <span className="hidden sm:inline">Ajustar a pantalla</span>
+          <span className="material-symbols-outlined text-[15px] text-primary">fit_screen</span>
+          <span>Ajustar a pantalla</span>
         </button>
       </div>
 
       {/* ================= FLOATING MINI-MAP (BOTTOM RIGHT) ================= */}
-      <div className="hidden md:flex absolute bottom-5 right-5 z-40 w-44 h-28 rounded-xl bg-slate-900/80 backdrop-blur-xl p-2 shadow-2xl flex-col justify-between border border-white/10 select-none pointer-events-auto">
+      <div className="hidden md:flex absolute bottom-5 right-5 z-40 w-44 h-28 rounded-xl bg-surface-container-high/90 backdrop-blur-xl p-2 shadow-xl flex-col justify-between border border-outline-variant/40 select-none pointer-events-auto">
         <div className="flex items-center justify-between px-1">
-          <span className="text-[10px] font-medium text-slate-400 tracking-wide">Mapa del lienzo</span>
-          <span className="text-[10px] font-mono tabular-nums text-slate-500">
+          <span className="text-[11px] font-medium text-outline tracking-wide">Mapa del lienzo</span>
+          <span className="text-[11px] font-mono tabular-nums text-outline">
             {systemNodes.length + stickyNotes.length + shapes.length + images.length} elem.
           </span>
         </div>
 
-        <div
-          className="relative w-full h-16 rounded-lg bg-[#070b14] overflow-hidden border border-white/10 cursor-pointer"
+        <button
+          type="button"
+          aria-label="Navegar haciendo clic en el minimapa"
+          className="relative w-full h-16 rounded-lg bg-surface-container-low overflow-hidden border border-outline-variant/40 cursor-pointer text-left"
           onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const clickX = e.clientX - rect.left;
@@ -2763,9 +3036,9 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
           }}
         >
           {systemNodes.map((n) => (
-            <div
+            <span
               key={`mini-sys-${n.id}`}
-              className="absolute w-2 h-1.5 rounded-sm bg-indigo-400/80"
+              className="absolute w-2 h-1.5 rounded-sm bg-primary/80"
               style={{
                 left: `${Math.max(2, Math.min(156, (n.x / 2000) * 160))}px`,
                 top: `${Math.max(2, Math.min(58, (n.y / 1400) * 64))}px`,
@@ -2773,7 +3046,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
             />
           ))}
           {stickyNotes.map((note) => (
-            <div
+            <span
               key={`mini-note-${note.id}`}
               className="absolute w-1.5 h-1.5 rounded-sm"
               style={{
@@ -2784,7 +3057,7 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
             />
           ))}
           {shapes.map((shape) => (
-            <div
+            <span
               key={`mini-shape-${shape.id}`}
               className="absolute w-1.5 h-1.5 rounded-full"
               style={{
@@ -2795,24 +3068,24 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
             />
           ))}
           {images.map((img) => (
-            <div
+            <span
               key={`mini-img-${img.id}`}
-              className="absolute w-2 h-1.5 rounded-sm bg-slate-300/70"
+              className="absolute w-2 h-1.5 rounded-sm bg-outline/70"
               style={{
                 left: `${Math.max(2, Math.min(156, (img.x / 2000) * 160))}px`,
                 top: `${Math.max(2, Math.min(58, (img.y / 1400) * 64))}px`,
               }}
             />
           ))}
-        </div>
+        </button>
       </div>
 
-      {/* ================= CONTEXTUAL INSPECTOR PANEL (WHEN NODE/NOTE SELECTED) ================= */}
+      {/* ================= CONTEXTUAL INSPECTOR PANEL ================= */}
       {(selectedNote || selectedShape || selectedSystemNode) && !selectedImage && showInspector && (
-        <div className="absolute inset-x-3 bottom-16 top-auto max-h-[52vh] overflow-y-auto sm:inset-x-auto sm:bottom-auto sm:top-20 sm:right-4 sm:w-72 sm:max-h-[calc(100vh-10rem)] z-40 rounded-xl bg-slate-900/90 backdrop-blur-xl shadow-2xl border border-white/10 p-4 flex flex-col gap-3 animate-fade-in text-xs select-none custom-scrollbar">
-          <div className="flex items-center justify-between pb-2.5 border-b border-white/10">
-            <span className="font-semibold text-slate-100 flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[16px] text-indigo-400">tune</span>
+        <div className="absolute inset-x-3 bottom-20 top-auto max-h-[50vh] overflow-y-auto md:inset-x-auto md:bottom-auto md:top-20 md:right-4 md:w-72 md:max-h-[calc(100vh-10rem)] z-40 rounded-xl bg-surface-container-high/95 backdrop-blur-xl shadow-2xl border border-outline-variant/40 p-4 flex flex-col gap-3 text-xs select-none custom-scrollbar">
+          <div className="flex items-center justify-between pb-2.5 border-b border-outline-variant/30">
+            <span className="font-semibold text-on-surface flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[16px] text-primary">tune</span>
               <span>
                 {selectedNote
                   ? 'Propiedades de Nota'
@@ -2824,8 +3097,9 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
             <button
               type="button"
               onClick={() => setShowInspector(false)}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]"
+              className="p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-highest cursor-pointer"
               title="Cerrar inspector"
+              aria-label="Cerrar inspector"
             >
               <span className="material-symbols-outlined text-[16px]">close</span>
             </button>
@@ -2834,80 +3108,74 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
           {selectedSystemNode && (
             <div className="space-y-2.5">
               <div>
-                <div className="text-[11px] text-slate-400 mb-0.5">Identificador</div>
-                <div className="text-slate-100 font-semibold">{selectedSystemNode.title}</div>
-                <p className="text-slate-400 mt-1 leading-relaxed">{selectedSystemNode.subtitle}</p>
+                <div className="text-[11px] text-outline mb-0.5">Identificador</div>
+                <div className="text-on-surface font-semibold">{selectedSystemNode.title}</div>
+                <p className="text-outline mt-1 leading-relaxed">{selectedSystemNode.subtitle}</p>
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-white/10 text-[11px]">
-                <span className="text-slate-400">Estado</span>
-                <span className="text-emerald-400 font-medium">{selectedSystemNode.statusLabel}</span>
+              <div className="flex items-center justify-between pt-2 border-t border-outline-variant/30 text-[11px]">
+                <span className="text-outline">Estado</span>
+                <span className="text-tertiary font-medium">{selectedSystemNode.statusLabel}</span>
               </div>
             </div>
           )}
 
           {selectedNote && (
             <>
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-slate-400">Etiqueta</label>
-                <input
-                  type="text"
-                  value={selectedNote.tag}
-                  onFocus={() => {
-                    preGestureSnapshotRef.current = createSnapshot();
-                  }}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setStickyNotes((prev) =>
-                      prev.map((n) => (n.id === selectedNote.id ? { ...n, tag: val } : n))
-                    );
-                  }}
-                  onBlur={() => {
-                    if (preGestureSnapshotRef.current) {
-                      recordHistory(preGestureSnapshotRef.current);
-                      preGestureSnapshotRef.current = null;
-                    }
-                  }}
-                  className="w-full bg-[#070b14] px-2.5 py-1.5 rounded-lg border border-white/10 text-slate-100 text-xs outline-none focus:border-indigo-400"
-                />
-              </div>
+              <Input
+                label="Etiqueta"
+                value={selectedNote.tag}
+                onFocus={() => {
+                  preGestureSnapshotRef.current = createSnapshot();
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStickyNotes((prev) =>
+                    prev.map((n) => (n.id === selectedNote.id ? { ...n, tag: val } : n))
+                  );
+                }}
+                onBlur={() => {
+                  if (preGestureSnapshotRef.current) {
+                    recordHistory(preGestureSnapshotRef.current);
+                    preGestureSnapshotRef.current = null;
+                  }
+                }}
+              />
 
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-slate-400">Contenido</label>
-                <textarea
-                  rows={3}
-                  value={selectedNote.content}
-                  onFocus={() => {
-                    preGestureSnapshotRef.current = createSnapshot();
-                  }}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setStickyNotes((prev) =>
-                      prev.map((n) => (n.id === selectedNote.id ? { ...n, content: val } : n))
-                    );
-                  }}
-                  onBlur={() => {
-                    if (preGestureSnapshotRef.current) {
-                      recordHistory(preGestureSnapshotRef.current);
-                      preGestureSnapshotRef.current = null;
-                    }
-                  }}
-                  className="w-full bg-[#070b14] px-2.5 py-1.5 rounded-lg border border-white/10 text-slate-100 text-xs outline-none focus:border-indigo-400 resize-none"
-                />
-              </div>
+              <Textarea
+                label="Contenido"
+                rows={3}
+                value={selectedNote.content}
+                onFocus={() => {
+                  preGestureSnapshotRef.current = createSnapshot();
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setStickyNotes((prev) =>
+                    prev.map((n) => (n.id === selectedNote.id ? { ...n, content: val } : n))
+                  );
+                }}
+                onBlur={() => {
+                  if (preGestureSnapshotRef.current) {
+                    recordHistory(preGestureSnapshotRef.current);
+                    preGestureSnapshotRef.current = null;
+                  }
+                }}
+              />
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-medium text-slate-400">Acento visual</label>
+                <span className="text-[11px] font-medium text-outline block">Acento visual</span>
                 <div className="flex items-center gap-2">
                   {[
-                    { hex: '#fbbf24', critical: true },
-                    { hex: '#34d399', critical: false },
-                    { hex: '#38bdf8', critical: false },
-                    { hex: '#a855f7', critical: false },
-                    { hex: '#f87171', critical: true },
+                    { hex: '#fbbf24', critical: true, name: 'Ámbar' },
+                    { hex: '#34d399', critical: false, name: 'Esmeralda' },
+                    { hex: '#38bdf8', critical: false, name: 'Cian' },
+                    { hex: '#a855f7', critical: false, name: 'Púrpura' },
+                    { hex: '#f87171', critical: true, name: 'Coral' },
                   ].map((c) => (
                     <button
                       key={c.hex}
                       type="button"
+                      aria-label={`Color ${c.name}`}
                       onClick={() => {
                         recordHistory();
                         setStickyNotes((prev) =>
@@ -2916,9 +3184,9 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                           )
                         );
                       }}
-                      className={`w-5 h-5 rounded-full border-2 transition-transform ${
+                      className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
                         selectedNote.color === c.hex
-                          ? 'scale-110 border-white'
+                          ? 'scale-110 border-on-surface'
                           : 'border-transparent hover:scale-105'
                       }`}
                       style={{ backgroundColor: c.hex }}
@@ -2927,59 +3195,57 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
+                icon="event_upcoming"
                 onClick={() => handleLinkWithAgenda(selectedNote)}
-                className="w-full py-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-400/25 font-medium flex items-center justify-center gap-1.5 transition-colors"
+                className="w-full"
               >
-                <span className="material-symbols-outlined text-[15px]">event_upcoming</span>
-                <span>Vincular Agenda</span>
-              </button>
+                Vincular Agenda
+              </Button>
             </>
           )}
 
           {selectedShape && (
             <>
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-slate-400">Etiqueta del nodo</label>
-                <input
-                  type="text"
-                  value={selectedShape.label}
-                  onFocus={() => {
-                    preGestureSnapshotRef.current = createSnapshot();
-                  }}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setShapes((prev) =>
-                      prev.map((s) => (s.id === selectedShape.id ? { ...s, label: val } : s))
-                    );
-                  }}
-                  onBlur={() => {
-                    if (preGestureSnapshotRef.current) {
-                      recordHistory(preGestureSnapshotRef.current);
-                      preGestureSnapshotRef.current = null;
-                    }
-                  }}
-                  className="w-full bg-[#070b14] px-2.5 py-1.5 rounded-lg border border-white/10 text-slate-100 text-xs outline-none focus:border-indigo-400"
-                />
-              </div>
+              <Input
+                label="Etiqueta del nodo"
+                value={selectedShape.label}
+                onFocus={() => {
+                  preGestureSnapshotRef.current = createSnapshot();
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setShapes((prev) =>
+                    prev.map((s) => (s.id === selectedShape.id ? { ...s, label: val } : s))
+                  );
+                }}
+                onBlur={() => {
+                  if (preGestureSnapshotRef.current) {
+                    recordHistory(preGestureSnapshotRef.current);
+                    preGestureSnapshotRef.current = null;
+                  }
+                }}
+              />
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-medium text-slate-400">Color del icono</label>
+                <span className="text-[11px] font-medium text-outline block">Color del icono</span>
                 <div className="flex items-center gap-2">
                   {['#34d399', '#38bdf8', '#818cf8', '#f43f5e', '#fbbf24', '#a855f7'].map((col) => (
                     <button
                       key={col}
                       type="button"
+                      aria-label={`Color ${col}`}
                       onClick={() => {
                         recordHistory();
                         setShapes((prev) =>
                           prev.map((s) => (s.id === selectedShape.id ? { ...s, color: col } : s))
                         );
                       }}
-                      className={`w-5 h-5 rounded-full border-2 transition-transform ${
+                      className={`w-6 h-6 rounded-full border-2 transition-transform cursor-pointer ${
                         selectedShape.color === col
-                          ? 'scale-110 border-white'
+                          ? 'scale-110 border-on-surface'
                           : 'border-transparent hover:scale-105'
                       }`}
                       style={{ backgroundColor: col }}
@@ -2991,27 +3257,40 @@ export const PizarronScreen: React.FC<PizarronScreenProps> = ({
           )}
 
           {(selectedNote || selectedShape) && (
-            <div className="flex items-center justify-between pt-2 border-t border-white/10">
+            <div className="flex items-center justify-between pt-2 border-t border-outline-variant/30 gap-2">
               {selectedNote && (
-                <button
-                  type="button"
-                  onClick={() => handleDuplicate(selectedNote)}
-                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 font-medium transition-colors"
-                >
+                <Button size="sm" variant="secondary" onClick={() => handleDuplicate(selectedNote)}>
                   Duplicar
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                onClick={() => handleDelete()}
-                className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-medium transition-colors ml-auto"
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => requestDelete()}
+                className="ml-auto"
               >
                 Eliminar
-              </button>
+              </Button>
             </div>
           )}
         </div>
       )}
+
+      {/* Confirm Delete Element Modal */}
+      <ConfirmDialog
+        open={Boolean(pendingDeleteId)}
+        onClose={() => setPendingDeleteId(null)}
+        onConfirm={() => {
+          if (pendingDeleteId) {
+            executeDeleteElement(pendingDeleteId);
+            setPendingDeleteId(null);
+          }
+        }}
+        title="¿Eliminar elemento del pizarrón?"
+        description="El elemento y sus conexiones asociadas se retirarán del lienzo. Podrás recuperarlo durante 5 segundos."
+        confirmLabel="Eliminar"
+        variant="danger"
+      />
     </div>
   );
 };

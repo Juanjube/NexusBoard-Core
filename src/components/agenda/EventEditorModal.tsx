@@ -6,6 +6,7 @@ import {
   parseEventTimeRange,
   parseTimeToMinutes,
 } from '../../utils/agendaHelpers';
+import { Button, ConfirmDialog, Input, Modal, Select } from '../ui';
 
 export interface EventDraftInitial {
   day: number;
@@ -23,6 +24,7 @@ interface EventEditorModalProps {
   editingEvent: CalendarEvent | null;
   draftInitial: EventDraftInitial | null;
   timeZoneLabel: string;
+  monthLabel: string;
   weekDays: { dayName: string; date: number; fullName: string; isToday?: boolean }[];
   onClose: () => void;
   onSaveNew: (ev: Omit<CalendarEvent, 'id'>) => void;
@@ -36,6 +38,7 @@ export const EventEditorModal: React.FC<EventEditorModalProps> = ({
   editingEvent,
   draftInitial,
   timeZoneLabel,
+  monthLabel,
   weekDays,
   onClose,
   onSaveNew,
@@ -44,19 +47,19 @@ export const EventEditorModal: React.FC<EventEditorModalProps> = ({
   onOpenMeet,
 }) => {
   const [title, setTitle] = useState('');
-  const [day, setDay] = useState<number>(24);
+  const [day, setDay] = useState<number>(weekDays[0]?.date ?? new Date().getDate());
   const [startTime, setStartTime] = useState('14:00');
   const [endTime, setEndTime] = useState('15:00');
   const [source, setSource] = useState<CalendarSource>('nexus_core');
   const [conferenceLink, setConferenceLink] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [notes, setNotes] = useState('');
-  const [ceremonyType, setCeremonyType] = useState<
-    CalendarEvent['ceremonyType'] | ''
-  >('');
+  const [ceremonyType, setCeremonyType] = useState<CalendarEvent['ceremonyType'] | ''>('');
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    setConfirmDeleteOpen(false);
     if (editingEvent) {
       const parsed = parseEventTimeRange(editingEvent);
       setTitle(editingEvent.title);
@@ -83,8 +86,6 @@ export const EventEditorModal: React.FC<EventEditorModalProps> = ({
       setCeremonyType(draftInitial.ceremonyType || '');
     }
   }, [isOpen, editingEvent, draftInitial]);
-
-  if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,13 +115,9 @@ export const EventEditorModal: React.FC<EventEditorModalProps> = ({
       day,
       type: source,
       source,
-      calendarId:
-        source === 'google_calendar' ? 'primary' : 'sprint-42@nexusboard.io',
+      calendarId: source === 'google_calendar' ? 'primary' : 'sprint-42@nexusboard.io',
       externalId: editingEvent?.externalId,
-      syncState:
-        source === 'google_calendar'
-          ? editingEvent?.syncState || 'pending'
-          : 'local',
+      syncState: 'local',
       start: buildIsoDateTime(day, normStart, tzOffset),
       end: buildIsoDateTime(day, normEnd, tzOffset),
       timeZone: timeZoneLabel,
@@ -140,241 +137,182 @@ export const EventEditorModal: React.FC<EventEditorModalProps> = ({
     onClose();
   };
 
+  const dayOptions = [
+    ...weekDays.map((d) => ({
+      value: String(d.date),
+      label: `${d.dayName} ${d.date}${d.isToday ? ' (Hoy)' : ''}`,
+    })),
+    ...(!weekDays.some((w) => w.date === day)
+      ? [{ value: String(day), label: `Día ${day} (${monthLabel})` }]
+      : []),
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 bg-surface-container-lowest/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg bg-surface-container-low rounded-2xl p-6 shadow-2xl border border-outline-variant/25 flex flex-col gap-4 animate-fade-in"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-outline-variant/15">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-primary-container text-on-primary-container flex items-center justify-center">
-              <span className="material-symbols-outlined text-[18px]">
-                {editingEvent ? 'edit_calendar' : 'event'}
-              </span>
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-on-surface">
-                {editingEvent ? 'Editar Evento' : 'Agendar Nuevo Evento'}
-              </h3>
-              <p className="text-[11px] text-outline">
-                Zona horaria activa: {timeZoneLabel}
-              </p>
+    <>
+      <Modal
+        open={isOpen}
+        onClose={onClose}
+        title={editingEvent ? 'Editar Evento' : 'Agendar Nuevo Evento'}
+        subtitle={`Zona horaria activa: ${timeZoneLabel}`}
+        icon={editingEvent ? 'edit_calendar' : 'event'}
+        maxWidthClass="sm:max-w-lg"
+        footer={
+          <div className="flex items-center justify-between w-full gap-2">
+            {editingEvent ? (
+              <Button
+                variant="danger"
+                size="sm"
+                icon="delete"
+                onClick={() => setConfirmDeleteOpen(true)}
+              >
+                Eliminar
+              </Button>
+            ) : (
+              <div />
+            )}
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" onClick={onClose}>
+                Cancelar
+              </Button>
+              <Button type="submit" form="agenda-event-editor-form" variant="primary">
+                {editingEvent ? 'Guardar Cambios' : 'Agendar Evento'}
+              </Button>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-outline hover:text-on-surface p-1 rounded-lg"
-          >
-            <span className="material-symbols-outlined text-[20px]">close</span>
-          </button>
-        </div>
+        }
+      >
+        <form id="agenda-event-editor-form" onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            label="Título del Evento"
+            required
+            autoFocus
+            placeholder="ej. Daily Standup / Review CRDT"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-outline">
-              Título del Evento
-            </label>
-            <input
-              type="text"
-              required
-              autoFocus
-              placeholder="ej. Daily Standup / Review CRDT"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full bg-surface-container-lowest text-on-surface px-3 py-2 rounded-xl border border-outline-variant/25 focus:border-primary outline-none text-sm font-medium"
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Select
+              label={`Día (${monthLabel})`}
+              value={String(day)}
+              onChange={(e) => setDay(Number(e.target.value))}
+              options={dayOptions}
+            />
+
+            <Input
+              label="Hora Inicio"
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+            />
+
+            <Input
+              label="Hora Fin"
+              type="time"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-outline">
-                Día (Oct 2024)
-              </label>
-              <select
-                value={day}
-                onChange={(e) => setDay(Number(e.target.value))}
-                className="w-full bg-surface-container-lowest text-on-surface px-2.5 py-2 rounded-xl border border-outline-variant/25 outline-none"
-              >
-                {weekDays.map((d) => (
-                  <option key={d.date} value={d.date}>
-                    {d.dayName} {d.date} {d.isToday ? '(Hoy)' : ''}
-                  </option>
-                ))}
-                {!weekDays.some((w) => w.date === day) && (
-                  <option value={day}>Octubre {day}</option>
-                )}
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-outline">
-                Hora Inicio
-              </label>
-              <input
-                type="time"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full bg-surface-container-lowest text-on-surface px-2.5 py-2 rounded-xl border border-outline-variant/25 outline-none font-mono"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-outline">
-                Hora Fin
-              </label>
-              <input
-                type="time"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
-                className="w-full bg-surface-container-lowest text-on-surface px-2.5 py-2 rounded-xl border border-outline-variant/25 outline-none font-mono"
-              />
-            </div>
-          </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-outline">
-                Origen / Categoría
-              </label>
-              <select
-                value={source}
-                onChange={(e) => setSource(e.target.value as CalendarSource)}
-                className="w-full bg-surface-container-lowest text-on-surface px-3 py-2 rounded-xl border border-outline-variant/25 outline-none"
-              >
-                <option value="nexus_core">NexusBoard Core</option>
-                <option value="google_calendar">Google Calendar</option>
-                <option value="team_session">Sesión de Equipo</option>
-              </select>
-            </div>
+            <Select
+              label="Origen / Categoría"
+              value={source}
+              onChange={(e) => setSource(e.target.value as CalendarSource)}
+              options={[
+                { value: 'nexus_core', label: 'NexusBoard Core' },
+                { value: 'team_session', label: 'Sesión de Equipo' },
+                { value: 'google_calendar', label: 'Google Calendar (Próximamente)' },
+              ]}
+            />
 
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-outline">
-                Ceremonia Sprint (Opcional)
-              </label>
-              <select
-                value={ceremonyType}
-                onChange={(e) =>
-                  setCeremonyType(
-                    e.target.value as CalendarEvent['ceremonyType'] | ''
-                  )
-                }
-                className="w-full bg-surface-container-lowest text-on-surface px-3 py-2 rounded-xl border border-outline-variant/25 outline-none"
-              >
-                <option value="">Evento general</option>
-                <option value="planning">Sprint Planning</option>
-                <option value="daily">Daily Standup</option>
-                <option value="review">Sprint Review</option>
-                <option value="retrospective">Retrospective</option>
-              </select>
-            </div>
+            <Select
+              label="Ceremonia Sprint (Opcional)"
+              value={ceremonyType}
+              onChange={(e) =>
+                setCeremonyType(e.target.value as CalendarEvent['ceremonyType'] | '')
+              }
+              options={[
+                { value: '', label: 'Evento general' },
+                { value: 'planning', label: 'Sprint Planning' },
+                { value: 'daily', label: 'Daily Standup' },
+                { value: 'review', label: 'Sprint Review' },
+                { value: 'retrospective', label: 'Retrospective' },
+              ]}
+            />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] font-semibold text-outline">
-                Enlace de Reunión (conferenceLink)
-              </label>
+              <span className="text-xs font-medium text-on-surface-variant">
+                Enlace de Reunión (Opcional)
+              </span>
               {!conferenceLink ? (
                 <button
                   type="button"
                   onClick={() =>
                     setConferenceLink(
-                      `https://meet.google.com/nex-${Math.random()
-                        .toString(36)
-                        .slice(2, 6)}`
+                      `https://meet.google.com/nex-${Math.random().toString(36).slice(2, 6)}`
                     )
                   }
-                  className="text-[11px] text-secondary font-semibold hover:underline"
+                  className="text-xs text-primary font-semibold hover:underline cursor-pointer"
                 >
-                  + Generar Google Meet
+                  + Generar sala Meet
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => onOpenMeet(conferenceLink)}
-                  className="text-[11px] text-emerald-300 font-semibold hover:underline"
+                  className="text-xs text-success font-semibold hover:underline cursor-pointer"
                 >
                   Probar sala →
                 </button>
               )}
             </div>
-            <input
-              type="text"
+            <Input
               placeholder="https://meet.google.com/..."
               value={conferenceLink}
               onChange={(e) => setConferenceLink(e.target.value)}
-              className="w-full bg-surface-container-lowest text-sky-200 font-mono px-3 py-2 rounded-xl border border-outline-variant/25 outline-none"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-outline">
-                Ubicación / Sala
-              </label>
-              <input
-                type="text"
-                placeholder="ej. Sala Principal Cowork"
-                value={subtitle}
-                onChange={(e) => setSubtitle(e.target.value)}
-                className="w-full bg-surface-container-lowest text-on-surface px-3 py-2 rounded-xl border border-outline-variant/25 outline-none"
-              />
-            </div>
+            <Input
+              label="Ubicación / Sala"
+              placeholder="ej. Sala Principal Cowork"
+              value={subtitle}
+              onChange={(e) => setSubtitle(e.target.value)}
+            />
 
-            <div className="space-y-1">
-              <label className="text-[11px] font-semibold text-outline">
-                Notas rápidas
-              </label>
-              <input
-                type="text"
-                placeholder="Agenda o acuerdos clave..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                className="w-full bg-surface-container-lowest text-on-surface px-3 py-2 rounded-xl border border-outline-variant/25 outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 pt-3 border-t border-outline-variant/15">
-            {editingEvent ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onDelete(editingEvent.id);
-                  onClose();
-                }}
-                className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold flex items-center gap-1.5"
-              >
-                <span className="material-symbols-outlined text-[15px]">
-                  delete
-                </span>
-                <span>Eliminar</span>
-              </button>
-            ) : (
-              <div />
-            )}
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-surface-container-high text-on-surface hover:bg-surface-container-highest font-semibold"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-primary text-on-primary font-semibold hover:opacity-95 shadow-md"
-              >
-                {editingEvent ? 'Guardar Cambios' : 'Agendar Evento'}
-              </button>
-            </div>
+            <Input
+              label="Notas rápidas"
+              placeholder="Agenda o acuerdos clave..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
           </div>
         </form>
-      </div>
-    </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          if (editingEvent) {
+            onDelete(editingEvent.id);
+            setConfirmDeleteOpen(false);
+            onClose();
+          }
+        }}
+        title="¿Eliminar evento?"
+        description={
+          editingEvent
+            ? `Se eliminará "${editingEvent.title}" de la agenda. Podrás deshacer esta acción durante 5 segundos.`
+            : ''
+        }
+        confirmLabel="Eliminar evento"
+        variant="danger"
+      />
+    </>
   );
 };
